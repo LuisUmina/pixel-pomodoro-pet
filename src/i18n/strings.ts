@@ -158,6 +158,15 @@ export const UI_STRINGS = {
     en: "Couldn't save the file. Nothing was exported.",
     es: "No se pudo guardar el archivo. No se exportó nada.",
   },
+  "settings.autostart": { en: "open with Windows", es: "abrir con Windows" },
+  "settings.autostartHint": {
+    en: "Opens the widget when you sign in to your PC",
+    es: "Abre el widget al iniciar sesión en tu PC",
+  },
+  "settings.autostartFailed": {
+    en: "Windows didn't allow the change.",
+    es: "Windows no permitió el cambio.",
+  },
   "settings.updateCheck": { en: "check for new versions", es: "buscar versiones nuevas" },
   "settings.updateCheckHint": {
     en: "Asks GitHub once a day. None of your data is sent.",

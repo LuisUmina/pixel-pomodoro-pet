@@ -4,6 +4,7 @@
 //! only what the web platform cannot do: an always-on-top frameless window,
 //! a system tray, and global hotkeys.
 
+mod autostart;
 mod events;
 mod shortcuts;
 mod tray;
@@ -48,6 +49,8 @@ pub fn run() {
             window::set_widget_scale,
             window::resize_keep_center,
             window::open_downloads,
+            autostart::autostart_enabled,
+            autostart::set_autostart,
             shortcuts::update_shortcuts,
             tray::update_tray
         ])

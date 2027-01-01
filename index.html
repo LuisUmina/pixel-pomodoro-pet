@@ -256,6 +256,22 @@
             </label>
             <label
               class="check"
+              data-i18n-title="settings.autostartHint"
+              title="Opens the widget when you sign in to your PC"
+            >
+              <input type="checkbox" id="set-autostart" />
+              <span data-i18n="settings.autostart">open with Windows</span>
+            </label>
+            <p
+              class="shortcuts__error"
+              id="set-autostart-error"
+              data-i18n="settings.autostartFailed"
+              hidden
+            >
+              Windows didn't allow the change.
+            </p>
+            <label
+              class="check"
               data-i18n-title="settings.updateCheckHint"
               title="Asks GitHub once a day. None of your data is sent."
             >

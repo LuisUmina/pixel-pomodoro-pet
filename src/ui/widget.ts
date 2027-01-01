@@ -42,6 +42,8 @@ export interface WidgetActions {
   changeQuiet(minutes: number): void;
   changeCharacter(id: string): void;
   changeMiniMode(enabled: boolean): void;
+  viewAutostart(): Promise<boolean>;
+  changeAutostart(enabled: boolean): Promise<boolean>;
   changeUpdateCheck(enabled: boolean): void;
   openDownloads(): void;
   /** Floating checklist under the mascot; only visible while mini mode is on. */
@@ -180,6 +182,8 @@ export class Widget {
       changeQuiet: (minutes) => actions.changeQuiet(minutes),
       changeCharacter: (id) => actions.changeCharacter(id),
       changeMiniMode: (enabled) => actions.changeMiniMode(enabled),
+      viewAutostart: () => actions.viewAutostart(),
+      changeAutostart: (enabled) => actions.changeAutostart(enabled),
       changeUpdateCheck: (enabled) => actions.changeUpdateCheck(enabled),
       openDownloads: () => actions.openDownloads(),
       changeDimOpacity: (value) => actions.changeDimOpacity(value),

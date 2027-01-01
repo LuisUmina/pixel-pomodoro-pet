@@ -45,8 +45,13 @@ Write-Host "The widget opened after $try s, version $((Get-Item $exe).VersionInf
 Stop-Process -Id $app.Id -Force
 Start-Sleep -Seconds 2
 
+# As if "open with Windows" were on: uninstalling has to take that along too.
+$run = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
+Set-ItemProperty $run -Name "Pixel Pomodoro Pet" -Value "`"$exe`""
+
 Start-Process (Join-Path $folder "uninstall.exe") -ArgumentList "/S" -Wait
 # The uninstaller hands over to a copy of itself, so it returns early.
 for ($try = 0; $try -lt 20 -and (Test-Path $exe); $try++) { Start-Sleep -Seconds 1 }
 if (Test-Path $exe) { throw "The uninstaller left the app behind." }
+if ((Get-Item $run).Property -contains "Pixel Pomodoro Pet") { throw "The uninstaller left the autostart entry behind." }
 Write-Host "Uninstalled cleanly"

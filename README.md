@@ -169,6 +169,7 @@ Para sacar una versión nueva, mira [docs/PUBLICAR.md](docs/PUBLICAR.md).
   del editor.
 - **No roba el foco**: aparece sin robarle el teclado a lo que estés haciendo,
   que es la diferencia entre un widget y un estorbo.
+- **Puede abrirse con Windows**, si lo activas en ajustes. Viene apagado.
 - **Avisa cuando hay una versión nueva**: le pregunta a GitHub una vez al día,
   sin enviar tus datos, y la mascota lo comenta una sola vez, nunca con una
   sesión corriendo. Es lo único para lo que la app usa internet, y se apaga en

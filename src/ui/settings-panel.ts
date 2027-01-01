@@ -41,6 +41,9 @@ export interface SettingsPanelActions {
   changeQuiet(minutes: number): void;
   changeCharacter(id: string): void;
   changeMiniMode(enabled: boolean): void;
+  /** Asked of Windows each time the panel opens; it can change behind our back. */
+  viewAutostart(): Promise<boolean>;
+  changeAutostart(enabled: boolean): Promise<boolean>;
   changeUpdateCheck(enabled: boolean): void;
   openDownloads(): void;
   /** Opacity while auto-faded; 0 turns auto-fade off. */
@@ -126,6 +129,8 @@ export class SettingsPanel {
   readonly #autoBreaks: HTMLInputElement;
   readonly #autoFocus: HTMLInputElement;
   readonly #mini: HTMLInputElement;
+  readonly #autostart: HTMLInputElement;
+  readonly #autostartError: HTMLElement;
   readonly #updateCheck: HTMLInputElement;
   readonly #update: HTMLElement;
   readonly #updateText: HTMLElement;
@@ -173,6 +178,8 @@ export class SettingsPanel {
     this.#autoBreaks = element<HTMLInputElement>("set-auto-breaks");
     this.#autoFocus = element<HTMLInputElement>("set-auto-focus");
     this.#mini = element<HTMLInputElement>("set-mini");
+    this.#autostart = element<HTMLInputElement>("set-autostart");
+    this.#autostartError = element("set-autostart-error");
     this.#updateCheck = element<HTMLInputElement>("set-update-check");
     this.#update = element("set-update");
     this.#updateText = element("set-update-text");
@@ -212,6 +219,7 @@ export class SettingsPanel {
     this.#mini.addEventListener("change", () =>
       this.actions.changeMiniMode(this.#mini.checked),
     );
+    this.#autostart.addEventListener("change", () => void this.#changeAutostart());
     this.#updateCheck.addEventListener("change", () =>
       this.actions.changeUpdateCheck(this.#updateCheck.checked),
     );
@@ -262,6 +270,24 @@ export class SettingsPanel {
     this.#forceSync = true;
     this.#root.hidden = false;
     this.#petPreview.start();
+    void this.#readAutostart();
+  }
+
+  /** The box waits for Windows, so it never shows a state nobody confirmed. */
+  async #readAutostart(): Promise<void> {
+    this.#autostartError.hidden = true;
+    this.#autostart.disabled = true;
+    this.#autostart.checked = await this.actions.viewAutostart();
+    this.#autostart.disabled = false;
+  }
+
+  async #changeAutostart(): Promise<void> {
+    const wanted = this.#autostart.checked;
+    this.#autostart.disabled = true;
+    const actual = await this.actions.changeAutostart(wanted);
+    this.#autostart.checked = actual;
+    this.#autostart.disabled = false;
+    this.#autostartError.hidden = actual === wanted;
   }
 
   close(): void {
