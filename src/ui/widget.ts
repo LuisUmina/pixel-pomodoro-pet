@@ -212,7 +212,6 @@ export class Widget {
       ghost: actions.toggleGhost,
       hide: actions.hide,
       settings: () => this.#toggleSettings(),
-      defaults: () => this.#settings.restoreDefaults(),
       history: () => this.#toggleHistory(),
       mini: () => actions.changeMiniMode(!(this.#model?.miniMode ?? false)),
       tasks: () => this.#toggleTasks(),
@@ -252,6 +251,20 @@ export class Widget {
   /** Puts a line in the mascot's mouth. Choosing it is the caller's job. */
   say(message: string): void {
     this.#bubble.say(message);
+  }
+
+  /**
+   * Shows how an export or import went inside the open settings panel, which
+   * covers the mascot's bubble. Returns false when there is no panel to show
+   * it in, and the bubble is the place for it after all.
+   */
+  showBackupStatus(message: string, failed: boolean): boolean {
+    if (!this.#settings.isOpen) {
+      return false;
+    }
+
+    this.#settings.showBackupStatus(message, failed);
+    return true;
   }
 
   hush(): void {

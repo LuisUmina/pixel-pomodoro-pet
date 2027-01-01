@@ -24,7 +24,8 @@ import {
   type ShortcutAction,
   type ShortcutMap,
 } from "../core/shortcuts";
-import { element } from "./dom";
+import { ConfirmButton } from "./confirm-button";
+import { actionElement, element } from "./dom";
 import { PetCanvas } from "./pet-canvas";
 
 export interface SettingsPanelActions {
@@ -132,6 +133,8 @@ export class SettingsPanel {
   readonly #dims: HTMLElement;
   readonly #goals: HTMLElement;
   readonly #petPreview: PetCanvas;
+  readonly #confirmButtons: readonly ConfirmButton[];
+  readonly #backupStatus: HTMLElement;
 
   readonly #sizeButtons = new Map<number, HTMLButtonElement>();
   readonly #voiceButtons = new Map<Voice, HTMLButtonElement>();
@@ -200,8 +203,19 @@ export class SettingsPanel {
     const exportBtn = this.#root.querySelector<HTMLButtonElement>('[data-action="export-data"]');
     exportBtn?.addEventListener("click", () => this.actions.exportData());
 
-    const importBtn = this.#root.querySelector<HTMLButtonElement>('[data-action="import-data"]');
-    importBtn?.addEventListener("click", () => this.actions.importData());
+    this.#backupStatus = element("set-backup-status");
+    this.#confirmButtons = [
+      new ConfirmButton(actionElement("import-data"), {
+        label: () => t("settings.importData", this.#language),
+        question: () => t("settings.importConfirm", this.#language),
+        onConfirm: () => this.actions.importData(),
+      }),
+      new ConfirmButton(actionElement("defaults"), {
+        label: () => t("settings.restoreDefaults", this.#language),
+        question: () => t("settings.restoreConfirm", this.#language),
+        onConfirm: () => this.#restoreDefaults(),
+      }),
+    ];
 
     this.#buildSizeButtons();
     this.#buildVoiceButtons();
@@ -237,9 +251,24 @@ export class SettingsPanel {
     this.#root.hidden = true;
     this.#petPreview.stop();
     this.#customReminderScreen.hidden = true;
+    this.#disarmConfirmButtons();
+    this.#backupStatus.textContent = "";
   }
 
-  restoreDefaults(): void {
+  /** How an export or import went, next to the buttons that started it. */
+  showBackupStatus(message: string, failed: boolean): void {
+    this.#backupStatus.textContent = message;
+    this.#backupStatus.dataset["failed"] = String(failed);
+    this.#backupStatus.scrollIntoView({ block: "nearest" });
+  }
+
+  #disarmConfirmButtons(): void {
+    for (const button of this.#confirmButtons) {
+      button.disarm();
+    }
+  }
+
+  #restoreDefaults(): void {
     this.#forceSync = true;
     this.actions.restoreDefaults();
   }
@@ -262,6 +291,7 @@ export class SettingsPanel {
 
     if (languageChanged) {
       this.#language = model.language;
+      this.#disarmConfirmButtons();
       // These are built once and only ever carry the words a language
       // change would touch -- rebuilding them beats threading a relabel
       // path through every row just for the rare moment the toggle is hit.

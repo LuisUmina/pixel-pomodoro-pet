@@ -495,22 +495,36 @@ function main(): void {
     return res;
   }
 
-  async function exportData(): Promise<void> {
-    const jsonStr = exportBackupJson(browserStore, preferences.day);
-    const success = await desktop.exportBackup(jsonStr);
-    if (success) {
-      utter(t("settings.exportSuccess", preferences.language), Date.now());
+  function reportBackup(message: string, failed: boolean): void {
+    if (!widget.showBackupStatus(message, failed)) {
+      utter(message, Date.now());
     }
   }
 
+  async function exportData(): Promise<void> {
+    const jsonStr = exportBackupJson(browserStore, preferences.day);
+    const result = await desktop.exportBackup(jsonStr);
+    if (result === "cancelled") {
+      return;
+    }
+
+    const failed = result === "failed";
+    const key = failed ? "settings.exportFailed" : "settings.exportSuccess";
+    reportBackup(t(key, preferences.language), failed);
+  }
+
   async function importData(): Promise<void> {
-    const rawJson = await desktop.importBackup();
-    if (!rawJson) {
+    const file = await desktop.importBackup();
+    if (file.status === "cancelled") {
+      return;
+    }
+    if (file.status === "failed") {
+      reportBackup(t("backup.importError", preferences.language), true);
       return;
     }
 
     const today = isoDay(new Date());
-    const result = restoreBackupJson(browserStore, rawJson, today, preferences.language);
+    const result = restoreBackupJson(browserStore, file.content, today, preferences.language);
 
     if (result.success) {
       ticker.stop();
@@ -543,9 +557,9 @@ function main(): void {
       widget.refreshHistory();
       void desktop.updateShortcuts(preferences.shortcuts, { bestEffort: true });
       render();
-      utter(t("settings.importSuccess", preferences.language), Date.now());
+      reportBackup(t("settings.importSuccess", preferences.language), false);
     } else {
-      utter(result.error ?? t("backup.importError", preferences.language), Date.now());
+      reportBackup(result.error ?? t("backup.importError", preferences.language), true);
     }
   }
 

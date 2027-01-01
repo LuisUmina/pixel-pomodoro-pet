@@ -405,6 +405,12 @@ body {
   background: var(--border);
 }
 
+/* Waiting for a second click before doing something that cannot be undone. */
+.btn[data-armed="true"] {
+  background: var(--danger);
+  color: var(--surface-deep);
+}
+
 .btn:active {
   transform: translateY(1px);
 }
@@ -566,6 +572,19 @@ body {
 
 .backup-actions .btn {
   flex: 1;
+}
+
+.backup-status {
+  color: var(--text);
+  font-size: 9px;
+}
+
+.backup-status[data-failed="true"] {
+  color: var(--danger);
+}
+
+.backup-status:empty {
+  display: none;
 }
 
 .field {
