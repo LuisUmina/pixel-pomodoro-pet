@@ -1,0 +1,435 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import html from "../index.html?raw";
+import { DEFAULT_SHORTCUTS } from "../src/core/shortcuts";
+import type { DesktopBridge } from "../src/platform/desktop";
+import { SHELL_EVENTS, type ShellEvent } from "../src/platform/events";
+
+/**
+ * Boots the whole app -- `main.ts` on the real `index.html` -- with only the
+ * desktop shell, the sound and the canvas replaced. The pure modules have
+ * tests of their own; these cover the wiring between them, which is where a
+ * rule that works on its own can still fail to reach the screen or the disk.
+ */
+
+const PREFIX = "pixel-pomodoro-pet:";
+const NOW = new Date("2026-12-15T10:00:00").getTime();
+const SECOND = 1_000;
+const MINUTE = 60 * SECOND;
+const HOUR = 60 * MINUTE;
+
+const body = html.slice(html.indexOf("<body>") + 6, html.indexOf("<script"));
+
+const playChime = vi.fn();
+const shellHandlers = new Map<ShellEvent, () => void>();
+const desktop = {
+  available: true,
+  on: vi.fn((event: ShellEvent, handler: () => void) => void shellHandlers.set(event, handler)),
+  setClickThrough: vi.fn(),
+  setScale: vi.fn(),
+  resizeKeepCenter: vi.fn(),
+  updateShortcuts: vi.fn<DesktopBridge["updateShortcuts"]>(),
+  updateTray: vi.fn<DesktopBridge["updateTray"]>(),
+  notify: vi.fn(),
+  hide: vi.fn(),
+  exportBackup: vi.fn<DesktopBridge["exportBackup"]>(),
+  importBackup: vi.fn<DesktopBridge["importBackup"]>(),
+} satisfies DesktopBridge;
+
+vi.mock("../src/platform/desktop", () => ({ desktop }));
+vi.mock("../src/audio/chime", () => ({ playChime }));
+
+/** One-minute phases that wait to be started, so a test can walk the cycle. */
+const SHORT = {
+  settings: {
+    focusMinutes: 1,
+    shortBreakMinutes: 1,
+    longBreakMinutes: 1,
+    roundsPerCycle: 4,
+    autoStartBreaks: false,
+    autoStartFocus: false,
+  },
+};
+
+const TASK = {
+  id: "a",
+  text: "fix login bug",
+  section: "",
+  estimatePomodoros: 0,
+  completedPomodoros: 0,
+  done: false,
+  createdAt: "2026-12-15",
+};
+
+/** Opens the app. Leaves storage alone, so calling it twice is a restart. */
+async function boot(seed: Record<string, unknown> = {}): Promise<void> {
+  for (const [key, value] of Object.entries(seed)) {
+    localStorage.setItem(PREFIX + key, JSON.stringify(value));
+  }
+
+  // Dropping the timers of the previous run also rewinds the fake clock.
+  const now = Date.now();
+  vi.clearAllTimers();
+  vi.setSystemTime(now);
+  vi.resetModules();
+  document.body.innerHTML = body;
+  await import("../src/main");
+}
+
+function stored<T = Record<string, any>>(key: string): T {
+  return JSON.parse(localStorage.getItem(PREFIX + key) ?? "null") as T;
+}
+
+function $<T extends HTMLElement = HTMLElement>(selector: string): T {
+  const found = document.querySelector<T>(selector);
+  if (!found) {
+    throw new Error(`nothing matches ${selector}`);
+  }
+  return found;
+}
+
+const click = (selector: string): void => $(selector).click();
+const text = (selector: string): string => $(selector).textContent?.trim() ?? "";
+const openSettings = (): void => click('.titlebar [data-action="settings"]');
+
+/** Answers the question a {@link ConfirmButton} asks. */
+function confirm(selector: string): void {
+  click(selector);
+  vi.advanceTimersByTime(500);
+  click(selector);
+}
+
+/** The clock jumps and the timers only notice after, as when a machine sleeps. */
+function sleep(ms: number): void {
+  vi.setSystemTime(Date.now() + ms);
+  vi.advanceTimersByTime(MINUTE);
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  shellHandlers.clear();
+  vi.clearAllMocks();
+  vi.useFakeTimers({ now: NOW });
+  desktop.updateShortcuts.mockResolvedValue({ success: true });
+
+  const context = { clearRect() {}, fillRect() {} } as unknown as CanvasRenderingContext2D;
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as never);
+});
+
+afterEach(() => {
+  vi.clearAllTimers();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe("a focus session", () => {
+  it("is recorded, announced and heard when it runs out", async () => {
+    await boot({ preferences: SHORT });
+    click("#toggle");
+    vi.advanceTimersByTime(MINUTE + SECOND);
+
+    expect(stored("history")).toMatchObject({ totalSessions: 1, days: { "2026-12-15": 1 } });
+    expect(stored("preferences")["completedToday"]).toBe(1);
+    expect(desktop.notify).toHaveBeenCalledTimes(1);
+    expect(playChime.mock.calls).toEqual([["start"], ["focusDone"]]);
+    expect(text("#path")).toBe("~/break");
+  });
+
+  it("earns nothing when skipped", async () => {
+    await boot({ preferences: SHORT });
+    click("#toggle");
+    click('[data-action="skip"]');
+
+    expect(stored("history")).toBeNull();
+    expect(desktop.notify).not.toHaveBeenCalled();
+    expect(text("#path")).toBe("~/break");
+  });
+
+  it("pauses when the machine sleeps, without counting", async () => {
+    await boot();
+    click("#toggle");
+    vi.advanceTimersByTime(5 * MINUTE);
+    sleep(8 * HOUR);
+
+    expect(text("#toggle")).toBe("RESUME");
+    expect($("#progress").style.width).toBe("20.0%");
+    expect(stored("history")).toBeNull();
+  });
+
+  it("credits a task ticked off before the bell", async () => {
+    await boot({ preferences: SHORT, tasks: { tasks: [TASK], activeId: "a" } });
+    click("#toggle");
+    vi.advanceTimersByTime(30 * SECOND);
+    click('.task-row [data-action="tasks"]');
+    click("#task-list .task-item__done");
+    vi.advanceTimersByTime(MINUTE);
+
+    expect(stored("tasks")["tasks"][0]).toMatchObject({ done: true, completedPomodoros: 1 });
+  });
+
+  it("does not credit a task from a session that was reset", async () => {
+    await boot({ preferences: SHORT, tasks: { tasks: [TASK], activeId: "a" } });
+    click("#toggle");
+    vi.advanceTimersByTime(30 * SECOND);
+    click('.task-row [data-action="tasks"]');
+    click("#task-list .task-item__done");
+    click('[data-action="reset"]');
+    click("#toggle");
+    vi.advanceTimersByTime(MINUTE + SECOND);
+
+    expect(stored("history")["totalSessions"]).toBe(1);
+    expect(stored("tasks")["tasks"][0]["completedPomodoros"]).toBe(0);
+  });
+});
+
+describe("auto-fade", () => {
+  it("fades a running widget and comes back when the session pauses", async () => {
+    await boot();
+    click("#toggle");
+    vi.advanceTimersByTime(7 * SECOND);
+    expect($("#frame").classList.contains("is-dimmed")).toBe(true);
+
+    click("#toggle");
+    expect($("#frame").classList.contains("is-dimmed")).toBe(false);
+  });
+});
+
+describe("quiet", () => {
+  it("holds back every sound and notification until it runs out", async () => {
+    await boot({ preferences: { ...SHORT, quietUntil: NOW + 30 * MINUTE } });
+    click("#toggle");
+    vi.advanceTimersByTime(MINUTE + SECOND);
+
+    expect(stored("history")["totalSessions"]).toBe(1);
+    expect(playChime).not.toHaveBeenCalled();
+    expect(desktop.notify).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(30 * MINUTE);
+    click("#toggle");
+    expect(playChime).toHaveBeenCalledWith("start");
+  });
+});
+
+describe("a restart", () => {
+  it("brings a focus session back paused where it was", async () => {
+    await boot();
+    click("#toggle");
+    vi.advanceTimersByTime(12 * MINUTE + 30 * SECOND);
+
+    vi.setSystemTime(Date.now() + HOUR);
+    await boot();
+
+    expect(text("#toggle")).toBe("RESUME");
+    expect($("#progress").style.width).toBe("50.0%");
+  });
+
+  it("takes the time away off a break once, however often it is reopened", async () => {
+    await boot();
+    click("#toggle");
+    vi.advanceTimersByTime(26 * MINUTE);
+
+    vi.setSystemTime(Date.now() + MINUTE);
+    await boot();
+    // One minute taken, one minute away, out of five.
+    expect(parseFloat($("#progress").style.width)).toBeCloseTo(40, 0);
+
+    vi.setSystemTime(Date.now() + MINUTE);
+    await boot();
+    expect(text("#path")).toBe("~/break");
+    expect(parseFloat($("#progress").style.width)).toBeCloseTo(40, 0);
+  });
+
+  it("keeps a session paused for hours, as long as the app was open", async () => {
+    await boot();
+    click("#toggle");
+    vi.advanceTimersByTime(5 * MINUTE);
+    click("#toggle");
+    sleep(9 * HOUR);
+    await boot();
+
+    expect(text("#toggle")).toBe("RESUME");
+  });
+});
+
+describe("a restart much later", () => {
+  it("starts a fresh cycle", async () => {
+    await boot();
+    click("#toggle");
+    vi.advanceTimersByTime(5 * MINUTE);
+    vi.setSystemTime(Date.now() + 9 * HOUR);
+    await boot();
+
+    expect(text("#toggle")).toBe("START");
+    expect($("#progress").style.width).toBe("0.0%");
+  });
+});
+
+describe("a new day", () => {
+  it("clears the tally on an idle widget, but not the history", async () => {
+    await boot({ preferences: SHORT });
+    click("#toggle");
+    vi.advanceTimersByTime(MINUTE + SECOND);
+    expect(text("#tally")).toBe("1 today");
+
+    sleep(15 * HOUR);
+
+    expect(text("#tally")).toBe("0 today");
+    expect(stored("preferences")).toMatchObject({ day: "2026-12-16", completedToday: 0 });
+    expect(stored("history")["totalSessions"]).toBe(1);
+  });
+});
+
+describe("the task list", () => {
+  it("never shows a tick it did not save", async () => {
+    await boot({ tasks: { tasks: [TASK, { ...TASK, id: "b" }], activeId: null } });
+    click('.task-row [data-action="tasks"]');
+    click("#task-list .task-item__done");
+    click("#task-list .task-item__done");
+
+    const onScreen = [...document.querySelectorAll<HTMLInputElement>("#task-list .task-item__done")];
+    expect(onScreen.map((box) => box.checked)).toEqual([false, true]);
+    expect(stored("tasks")["tasks"].map((task: typeof TASK) => task.done)).toEqual([true, false]);
+  });
+});
+
+describe("shortcuts", () => {
+  function press(init: KeyboardEventInit): void {
+    $(".shortcut__input").dispatchEvent(
+      new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }),
+    );
+  }
+
+  it("refuses a lone key and says why", async () => {
+    await boot();
+    openSettings();
+    press({ key: "Backspace", code: "Backspace" });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(desktop.updateShortcuts).not.toHaveBeenCalled();
+    expect($<HTMLInputElement>(".shortcut__input").value).toBe(DEFAULT_SHORTCUTS.toggle);
+    expect($("#set-shortcuts-error").hidden).toBe(false);
+  });
+
+  it("saves a safe one and passes it on to the shell and the tray", async () => {
+    await boot();
+    openSettings();
+    press({ key: "p", code: "KeyP", ctrlKey: true, altKey: true });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(stored("preferences")["shortcuts"]["toggle"]).toBe("Ctrl+Alt+P");
+    expect(desktop.updateTray.mock.lastCall?.[0].toggle.accelerator).toBe("Ctrl+Alt+P");
+  });
+
+  it("keeps the old one when the system refuses the new one", async () => {
+    await boot();
+    openSettings();
+    desktop.updateShortcuts.mockResolvedValue({ success: false, error: "taken" });
+    press({ key: "p", code: "KeyP", ctrlKey: true, altKey: true });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(stored("preferences")?.["shortcuts"]?.["toggle"] ?? DEFAULT_SHORTCUTS.toggle).toBe(
+      DEFAULT_SHORTCUTS.toggle,
+    );
+    expect($("#set-shortcuts-error").hidden).toBe(false);
+  });
+});
+
+describe("the shell", () => {
+  it("drives the timer and the click-through mode through its events", async () => {
+    await boot();
+    shellHandlers.get(SHELL_EVENTS.toggle)?.();
+    expect(text("#toggle")).toBe("PAUSE");
+
+    shellHandlers.get(SHELL_EVENTS.ghost)?.();
+    expect(desktop.setClickThrough).toHaveBeenLastCalledWith(true);
+    expect(text("#path")).toBe("~/focus [ghost]");
+  });
+
+  it("relabels the tray only when the language changes", async () => {
+    await boot();
+    expect(desktop.updateTray).toHaveBeenCalledTimes(1);
+
+    openSettings();
+    const spanish = [...document.querySelectorAll<HTMLElement>("#set-language .chip")].find(
+      (chip) => chip.textContent === "ES",
+    );
+    spanish?.click();
+    click("#toggle");
+    vi.advanceTimersByTime(MINUTE);
+
+    expect(desktop.updateTray).toHaveBeenCalledTimes(2);
+    expect(desktop.updateTray.mock.lastCall?.[0].quit.text).toBe("Salir");
+    expect(text("#toggle")).toBe("PAUSA");
+  });
+});
+
+describe("backup", () => {
+  const IMPORT = '[data-action="import-data"]';
+  const RESTORE = '[data-action="defaults"]';
+  const tea = { id: "x", text: "tea", everyMinutes: 30, anchor: "focus" };
+
+  it("asks before importing, then replaces the data and stops the timer", async () => {
+    await boot({ preferences: SHORT });
+    click("#toggle");
+    openSettings();
+    desktop.importBackup.mockResolvedValue({
+      status: "read",
+      content: JSON.stringify({ preferences: { dailyGoal: 6 }, tasks: { tasks: [TASK] } }),
+    });
+
+    click(IMPORT);
+    expect(desktop.importBackup).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(500);
+    click(IMPORT);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(stored("preferences")["dailyGoal"]).toBe(6);
+    expect(stored("tasks")["tasks"][0]["text"]).toBe(TASK.text);
+    expect(text("#toggle")).toBe("START");
+    expect(text("#set-backup-status")).toBe("Data imported successfully!");
+  });
+
+  it.each([
+    ["an unreadable file", { status: "failed" }, "Error importing data."],
+    ["a file that is not JSON", { status: "read", content: "" }, "Invalid JSON file."],
+  ] as const)("leaves the data alone and says so for %s", async (_, result, message) => {
+    await boot({ tasks: { tasks: [TASK], activeId: "a" } });
+    openSettings();
+    desktop.importBackup.mockResolvedValue(result);
+    confirm(IMPORT);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(stored("tasks")["tasks"]).toHaveLength(1);
+    expect($("#set-backup-status").dataset["failed"]).toBe("true");
+    expect(text("#set-backup-status")).toBe(message);
+  });
+
+  it.each([
+    ["saved", "Data exported successfully!"],
+    ["failed", "Couldn't save the file. Nothing was exported."],
+    ["cancelled", ""],
+  ] as const)("reports an export that was %s", async (result, message) => {
+    await boot();
+    openSettings();
+    desktop.exportBackup.mockResolvedValue(result);
+    click('[data-action="export-data"]');
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(text("#set-backup-status")).toBe(message);
+  });
+
+  it("asks before restoring the defaults", async () => {
+    await boot({ preferences: { ...SHORT, customReminders: [tea] } });
+    openSettings();
+
+    click(RESTORE);
+    expect($<HTMLInputElement>("#set-focus").value).toBe("1");
+
+    vi.advanceTimersByTime(500);
+    click(RESTORE);
+    expect(stored("preferences")["customReminders"]).toEqual([]);
+    expect($<HTMLInputElement>("#set-focus").value).toBe("25");
+  });
+});
