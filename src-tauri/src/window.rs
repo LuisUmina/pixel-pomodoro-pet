@@ -66,6 +66,18 @@ pub fn toggle_visibility<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
+/// Where new versions are published.
+const DOWNLOADS_URL: &str = "https://github.com/LuisUmina/pixel-pomodoro-pet/releases/latest";
+
+/// Opens the download page in the user's browser.
+///
+/// The address is fixed here instead of coming from the webview, so the page
+/// can never be used to open anything else.
+#[tauri::command]
+pub fn open_downloads() -> Result<(), String> {
+    tauri_plugin_opener::open_url(DOWNLOADS_URL, None::<&str>).map_err(|error| error.to_string())
+}
+
 /// Toggles mouse transparency so the widget can float over another app
 /// without swallowing the clicks meant for it.
 #[tauri::command]

@@ -158,6 +158,18 @@ export const UI_STRINGS = {
     en: "Couldn't save the file. Nothing was exported.",
     es: "No se pudo guardar el archivo. No se exportó nada.",
   },
+  "settings.updateCheck": { en: "check for new versions", es: "buscar versiones nuevas" },
+  "settings.updateCheckHint": {
+    en: "Asks GitHub once a day. None of your data is sent.",
+    es: "Le pregunta a GitHub una vez al día. No envía tus datos.",
+  },
+  "update.available": { en: "New version: {version}", es: "Versión nueva: {version}" },
+  "update.download": { en: "DOWNLOAD", es: "DESCARGAR" },
+  // Short enough for the bubble once the number is in.
+  "update.announce": {
+    en: "Version {version} is out! Get it from the gear up top.",
+    es: "¡Salió la versión {version}! Descárgala desde el engranaje.",
+  },
   "settings.exportSuccess": {
     en: "Data exported successfully!",
     es: "¡Datos exportados correctamente!",

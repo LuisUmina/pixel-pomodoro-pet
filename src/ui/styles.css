@@ -565,6 +565,50 @@ body {
   text-transform: uppercase;
 }
 
+/* A newer version is out: a dot on the gear, and the way to get it inside. */
+.iconbtn[data-update="true"] {
+  position: relative;
+}
+
+.iconbtn[data-update="true"]::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 4px;
+  height: 4px;
+  background: var(--accent);
+}
+
+.update {
+  display: flex;
+  align-items: center;
+  padding: 6px 8px;
+  border: 2px solid var(--accent);
+  color: var(--text);
+  font-size: 10px;
+  gap: 8px;
+}
+
+.update[hidden] {
+  display: none;
+}
+
+.update span {
+  flex: 1;
+}
+
+.update .btn {
+  flex: none;
+  padding: 0 10px;
+}
+
+.app-version {
+  color: var(--text-dim);
+  font-size: 9px;
+  text-align: center;
+}
+
 .backup-actions {
   display: flex;
   gap: 8px;

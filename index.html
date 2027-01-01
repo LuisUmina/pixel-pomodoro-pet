@@ -210,6 +210,13 @@
           </header>
 
           <div class="panel__body">
+            <div class="update" id="set-update" hidden>
+              <span id="set-update-text"></span>
+              <button type="button" class="btn" id="set-update-open" data-i18n="update.download">
+                DOWNLOAD
+              </button>
+            </div>
+
             <label class="field">
               <span class="field__label" data-i18n="settings.focus">focus</span>
               <input type="number" id="set-focus" min="1" max="180" step="1" />
@@ -246,6 +253,14 @@
             >
               <input type="checkbox" id="set-mini" />
               <span data-i18n="settings.miniMode">mini mode</span>
+            </label>
+            <label
+              class="check"
+              data-i18n-title="settings.updateCheckHint"
+              title="Asks GitHub once a day. None of your data is sent."
+            >
+              <input type="checkbox" id="set-update-check" />
+              <span data-i18n="settings.updateCheck">check for new versions</span>
             </label>
 
             <div class="field field--chips">
@@ -350,6 +365,7 @@
             <button type="button" class="btn" data-action="defaults" data-i18n="settings.restoreDefaults">
               RESTORE DEFAULTS
             </button>
+            <p class="app-version" id="set-app-version"></p>
           </div>
 
           <div class="panel__body custom-reminder-screen" id="custom-reminder-screen" hidden>

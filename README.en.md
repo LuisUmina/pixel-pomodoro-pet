@@ -166,6 +166,10 @@ signed, so Windows may show a warning: *More info* → *Run anyway*.
 - **Never steals focus**: it appears without taking the keyboard away from
   whatever you're doing, which is the difference between a widget and a
   nuisance.
+- **Tells you when there's a new version**: it asks GitHub once a day, without
+  sending your data, and the mascot brings it up just once, never while a
+  session is running. It's the only thing the app uses the internet for, and
+  settings can turn it off.
 - **Remembers where you left it**: window position and size, theme, task,
   and today's pomodoros. Close the app halfway through a focus session and
   it's waiting, paused where it was; after eight hours it starts fresh.

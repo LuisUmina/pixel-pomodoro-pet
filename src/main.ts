@@ -1,5 +1,6 @@
 import "./ui/styles.css";
 
+import { version } from "../package.json";
 import { playChime, type ChimeName } from "./audio/chime";
 import {
   INITIAL_DIALOGUE,
@@ -41,6 +42,7 @@ import {
   snapshotSession,
   type SessionSnapshot,
 } from "./core/session";
+import { isNewer, parseVersion, updateCheckDue } from "./core/update-check";
 import { storedShortcutsAfterRestore } from "./core/shortcut-register";
 import { DEFAULT_SHORTCUTS, type ShortcutMap } from "./core/shortcuts";
 import type { Phase, PomodoroEvent, PomodoroSettings, PomodoroState } from "./core/types";
@@ -68,6 +70,7 @@ import {
 } from "./store/preferences";
 import { loadSession, saveSession } from "./store/session";
 import { loadTasks, readLegacyTaskText, saveTasks } from "./store/tasks";
+import { loadUpdate, saveUpdate } from "./store/update";
 import { AutoDim } from "./ui/auto-dim";
 import type { HistoryModel } from "./ui/history-panel";
 import { Widget } from "./ui/widget";
@@ -106,6 +109,8 @@ function main(): void {
     completedToday: preferences.completedToday,
   };
   let savedSession: SessionSnapshot | null = null;
+  let update = loadUpdate(browserStore);
+  let updateTriedAt = 0;
 
   let uiScale = preferences.uiScale;
   let appliedWindowScale: number | null = null;
@@ -181,6 +186,12 @@ function main(): void {
       syncMiniWindowSize();
     },
     changeMiniMode: (enabled) => applyMiniMode(enabled),
+    changeUpdateCheck: (enabled) => {
+      preferences = { ...preferences, updateCheck: enabled };
+      save();
+      render();
+    },
+    openDownloads: () => desktop.openDownloads(),
     changeTaskChecklist: (enabled) => applyTaskChecklist(enabled),
     changeDimOpacity: (value) => applyDimOpacity(value, true),
     changeDailyGoal: (value) => applyDailyGoal(value, true),
@@ -764,6 +775,50 @@ function main(): void {
     });
   }
 
+  /** The version to offer, if the last answer was newer than this one. */
+  function newVersion(): string | null {
+    return preferences.updateCheck && isNewer(update.latest, version) ? update.latest : null;
+  }
+
+  async function checkForUpdate(now: number): Promise<void> {
+    if (!preferences.updateCheck || !updateCheckDue(update, updateTriedAt, now)) {
+      return;
+    }
+
+    updateTriedAt = now;
+    const latest = parseVersion(await desktop.latestRelease());
+    if (latest === null) {
+      return;
+    }
+
+    update = { ...update, checkedAt: now, latest };
+    saveUpdate(browserStore, update);
+    render();
+  }
+
+  /**
+   * Has the mascot bring up a new version, once. It waits for a moment with no
+   * session running and no vow of silence, and leaves a silenced mascot alone:
+   * the dot on the gear is there either way. Returns whether it spoke.
+   */
+  function announceUpdate(now: number): boolean {
+    const latest = newVersion();
+    if (
+      latest === null ||
+      latest === update.announced ||
+      state.status === "running" ||
+      preferences.voice === "off" ||
+      isQuiet(preferences.quietUntil, now)
+    ) {
+      return false;
+    }
+
+    update = { ...update, announced: latest };
+    saveUpdate(browserStore, update);
+    utter(t("update.announce", preferences.language).replace("{version}", latest), now);
+    return true;
+  }
+
   /**
    * A snapshot for the history panel. Computed on demand rather than kept in
    * `WidgetModel` — the heatmap is 371 cells and a streak walk, and nothing
@@ -846,6 +901,8 @@ function main(): void {
       quietMinutesLeft: quietMinutesLeft(preferences.quietUntil, Date.now()),
       characterId: preferences.characterId,
       miniMode: preferences.miniMode,
+      updateCheck: preferences.updateCheck,
+      newVersion: newVersion(),
       taskChecklist: preferences.taskChecklist,
       dimOpacity: preferences.dimOpacity,
       dailyGoal: preferences.dailyGoal,
@@ -888,7 +945,10 @@ function main(): void {
       roll: Math.random(),
     });
 
-    if (trigger) {
+    // Asked here, its answer is brought up on the next round at the earliest.
+    void checkForUpdate(now);
+
+    if (!announceUpdate(now) && trigger) {
       say(trigger);
     }
 
