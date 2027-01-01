@@ -69,6 +69,15 @@ silueta y el reloj — el resto vuelve al pasar el mouse:
 | --- | --- |
 | ![](docs/widget-mini.png) | ![](docs/widget-mini-hover.png) |
 
+## Instalar
+
+Descarga el instalador para Windows 10 u 11 desde
+[Releases](https://github.com/LuisUmina/pixel-pomodoro-pet/releases). Como no
+está firmado, Windows puede mostrar un aviso: *Más información* → *Ejecutar de
+todas formas*.
+
+Para sacar una versión nueva, mira [docs/PUBLICAR.md](docs/PUBLICAR.md).
+
 ## Qué tiene
 
 - **Timer pomodoro completo**: 25 / 5 / 15 configurables, rondas por ciclo y

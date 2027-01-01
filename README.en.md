@@ -69,6 +69,12 @@ hover:
 | --- | --- |
 | ![](docs/widget-mini.png) | ![](docs/widget-mini-hover.png) |
 
+## Install
+
+Download the installer for Windows 10 or 11 from
+[Releases](https://github.com/LuisUmina/pixel-pomodoro-pet/releases). It isn't
+signed, so Windows may show a warning: *More info* → *Run anyway*.
+
 ## What it does
 
 - **A complete pomodoro timer**: configurable 25 / 5 / 15, rounds per cycle
