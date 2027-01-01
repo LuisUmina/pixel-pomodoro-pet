@@ -31,6 +31,8 @@ const desktop = {
   resizeKeepCenter: vi.fn(),
   updateShortcuts: vi.fn<DesktopBridge["updateShortcuts"]>(),
   updateTray: vi.fn<DesktopBridge["updateTray"]>(),
+  autostart: vi.fn<DesktopBridge["autostart"]>(),
+  setAutostart: vi.fn<DesktopBridge["setAutostart"]>(),
   latestRelease: vi.fn<DesktopBridge["latestRelease"]>(),
   openDownloads: vi.fn(),
   notify: vi.fn(),
@@ -115,6 +117,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: NOW });
   desktop.updateShortcuts.mockResolvedValue({ success: true });
   desktop.latestRelease.mockResolvedValue(null);
+  desktop.autostart.mockResolvedValue(false);
 
   const context = { clearRect() {}, fillRect() {} } as unknown as CanvasRenderingContext2D;
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as never);
@@ -206,7 +209,11 @@ describe("the language", () => {
     speak("es-PE", "en-US");
     await boot();
 
-    expect(text("#toggle")).toBe("INICIAR");
+    expect([...document.querySelectorAll(".controls .btn")].map((b) => b.textContent)).toEqual([
+      "INICIAR",
+      "SALTAR",
+      "REINICIAR",
+    ]);
     expect(document.documentElement.lang).toBe("es");
     expect(desktop.updateTray.mock.lastCall?.[0].quit.text).toBe("Salir");
   });
@@ -493,6 +500,52 @@ describe("a new version", () => {
     await minutes(3);
     expect(desktop.latestRelease).toHaveBeenCalledTimes(2);
     expect($(DOT).dataset["update"]).toBe("false");
+  });
+});
+
+describe("opening with Windows", () => {
+  const box = () => $<HTMLInputElement>("#set-autostart");
+  const settle = () => vi.advanceTimersByTimeAsync(0);
+
+  it("is off until asked for", async () => {
+    await boot();
+    openSettings();
+    await settle();
+    expect(box().checked).toBe(false);
+
+    desktop.setAutostart.mockResolvedValue(true);
+    box().click();
+    expect(desktop.setAutostart).toHaveBeenCalledWith(true);
+    await settle();
+    expect(box().checked).toBe(true);
+    expect($("#set-autostart-error").hidden).toBe(true);
+  });
+
+  it("shows what Windows says every time settings opens", async () => {
+    desktop.autostart.mockResolvedValue(true);
+    await boot();
+    openSettings();
+    await settle();
+    expect(box().checked).toBe(true);
+
+    // Switched off from Task Manager while the app was running.
+    desktop.autostart.mockResolvedValue(false);
+    openSettings();
+    openSettings();
+    await settle();
+    expect(box().checked).toBe(false);
+  });
+
+  it("goes back and says so when Windows refuses", async () => {
+    await boot();
+    openSettings();
+    await settle();
+    desktop.setAutostart.mockResolvedValue(false);
+    box().click();
+    await settle();
+
+    expect(box().checked).toBe(false);
+    expect($("#set-autostart-error").hidden).toBe(false);
   });
 });
 

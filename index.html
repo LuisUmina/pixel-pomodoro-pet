@@ -155,6 +155,7 @@
             type="button"
             class="btn"
             data-action="skip"
+            data-i18n="controls.skip"
             data-i18n-title="controls.skipHint"
             title="Skip (Ctrl+Alt+N)"
           >
@@ -164,6 +165,7 @@
             type="button"
             class="btn"
             data-action="reset"
+            data-i18n="controls.reset"
             data-i18n-title="controls.resetHint"
             title="Reset (Ctrl+Alt+R)"
           >
@@ -254,6 +256,22 @@
               <input type="checkbox" id="set-mini" />
               <span data-i18n="settings.miniMode">mini mode</span>
             </label>
+            <label
+              class="check"
+              data-i18n-title="settings.autostartHint"
+              title="Opens the widget when you sign in to your PC"
+            >
+              <input type="checkbox" id="set-autostart" />
+              <span data-i18n="settings.autostart">open with Windows</span>
+            </label>
+            <p
+              class="shortcuts__error"
+              id="set-autostart-error"
+              data-i18n="settings.autostartFailed"
+              hidden
+            >
+              Windows didn't allow the change.
+            </p>
             <label
               class="check"
               data-i18n-title="settings.updateCheckHint"

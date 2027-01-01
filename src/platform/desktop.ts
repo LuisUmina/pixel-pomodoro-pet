@@ -32,6 +32,10 @@ export interface DesktopBridge {
   ): Promise<{ success: boolean; error?: string }>;
   /** Relabels the tray menu for the current language and hotkeys. */
   updateTray(menu: TrayMenu): void;
+  /** Whether Windows opens the app when the user signs in. */
+  autostart(): Promise<boolean>;
+  /** Resolves with the state it ended up in, which may not be the one asked for. */
+  setAutostart(enabled: boolean): Promise<boolean>;
   /** The tag of the latest published version, or null when it cannot be known. */
   latestRelease(): Promise<string | null>;
   /** Opens the download page in the user's browser. */
@@ -107,6 +111,24 @@ function createTauriBridge(): DesktopBridge {
 
     updateTray(menu) {
       void core.then((api) => api.invoke("update_tray", { menu }));
+    },
+
+    async autostart() {
+      try {
+        return await (await core).invoke<boolean>("autostart_enabled");
+      } catch (err) {
+        console.error("Could not read the autostart entry", err);
+        return false;
+      }
+    },
+
+    async setAutostart(enabled) {
+      try {
+        return await (await core).invoke<boolean>("set_autostart", { enabled });
+      } catch (err) {
+        console.error("Could not change the autostart entry", err);
+        return this.autostart();
+      }
     },
 
     async latestRelease() {
@@ -194,6 +216,8 @@ function createBrowserBridge(): DesktopBridge {
       return Promise.resolve({ success: true });
     },
     updateTray() {},
+    autostart: () => Promise.resolve(false),
+    setAutostart: (enabled) => Promise.resolve(enabled),
     // A page opened with `npm run dev` is not an installed version.
     latestRelease: () => Promise.resolve(null),
     openDownloads() {},

@@ -401,6 +401,11 @@ body {
   );
 }
 
+/* `REINICIAR` is nearly twice as long as `RESET`, in the same button. */
+.controls .btn:lang(es) {
+  letter-spacing: 0.5px;
+}
+
 .btn:hover {
   background: var(--border);
 }

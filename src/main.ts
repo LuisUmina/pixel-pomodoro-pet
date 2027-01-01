@@ -190,6 +190,8 @@ function main(): void {
       syncMiniWindowSize();
     },
     changeMiniMode: (enabled) => applyMiniMode(enabled),
+    viewAutostart: () => desktop.autostart(),
+    changeAutostart: (enabled) => desktop.setAutostart(enabled),
     changeUpdateCheck: (enabled) => {
       preferences = { ...preferences, updateCheck: enabled };
       save();
