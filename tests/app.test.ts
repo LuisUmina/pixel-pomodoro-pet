@@ -209,7 +209,11 @@ describe("the language", () => {
     speak("es-PE", "en-US");
     await boot();
 
-    expect(text("#toggle")).toBe("INICIAR");
+    expect([...document.querySelectorAll(".controls .btn")].map((b) => b.textContent)).toEqual([
+      "INICIAR",
+      "SALTAR",
+      "REINICIAR",
+    ]);
     expect(document.documentElement.lang).toBe("es");
     expect(desktop.updateTray.mock.lastCall?.[0].quit.text).toBe("Salir");
   });
