@@ -222,7 +222,7 @@ src/
   store/       Preferences, history and tasks, with defensive reads.
   audio/       Chiptune blips synthesized with WebAudio.
 src-tauri/     Window, tray and hotkeys. No domain logic.
-tests/         Vitest over core/, store/, sprites/ and messages/.
+tests/         Vitest over core/, store/, sprites/ and messages/, and over the whole app.
 ```
 
 Eleven decisions worth explaining:
