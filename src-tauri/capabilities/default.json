@@ -1,73 +1,16 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capabilities granted to the floating pomodoro widget.",
+  "description": "Only what the widget's webview calls. No file scopes on purpose: the dialog plugin grants access to the one file the user picks.",
   "windows": ["widget"],
   "permissions": [
     "core:default",
     "core:window:allow-start-dragging",
-    "core:window:allow-set-always-on-top",
-    "core:window:allow-set-ignore-cursor-events",
-    "core:window:allow-set-size",
-    "core:window:allow-set-position",
-    "core:window:allow-outer-position",
-    "core:window:allow-outer-size",
-    "core:window:allow-scale-factor",
     "core:window:allow-hide",
-    "core:window:allow-show",
-    "core:window:allow-set-focus",
-    "core:window:allow-minimize",
-    "core:app:allow-version",
-    "global-shortcut:default",
     "notification:default",
-    "window-state:default",
-    "dialog:default",
-    "fs:default",
+    "dialog:allow-open",
+    "dialog:allow-save",
     "fs:allow-read-text-file",
-    "fs:allow-write-text-file",
-    "fs:allow-read-file",
-    "fs:allow-write-file",
-    "fs:allow-exists",
-    "fs:allow-create",
-    "fs:allow-desktop-read-recursive",
-    "fs:allow-desktop-write-recursive",
-    "fs:allow-download-read-recursive",
-    "fs:allow-download-write-recursive",
-    "fs:allow-document-read-recursive",
-    "fs:allow-document-write-recursive",
-    "fs:allow-home-read-recursive",
-    "fs:allow-home-write-recursive",
-    "fs:allow-appdata-read-recursive",
-    "fs:allow-appdata-write-recursive",
-    {
-      "identifier": "fs:allow-write-text-file",
-      "allow": [
-        { "path": "$DESKTOP/*" },
-        { "path": "$DESKTOP/**" },
-        { "path": "$DOWNLOAD/*" },
-        { "path": "$DOWNLOAD/**" },
-        { "path": "$DOCUMENT/*" },
-        { "path": "$DOCUMENT/**" },
-        { "path": "$HOME/*" },
-        { "path": "$HOME/**" },
-        { "path": "$APPDATA/*" },
-        { "path": "$APPDATA/**" }
-      ]
-    },
-    {
-      "identifier": "fs:allow-read-text-file",
-      "allow": [
-        { "path": "$DESKTOP/*" },
-        { "path": "$DESKTOP/**" },
-        { "path": "$DOWNLOAD/*" },
-        { "path": "$DOWNLOAD/**" },
-        { "path": "$DOCUMENT/*" },
-        { "path": "$DOCUMENT/**" },
-        { "path": "$HOME/*" },
-        { "path": "$HOME/**" },
-        { "path": "$APPDATA/*" },
-        { "path": "$APPDATA/**" }
-      ]
-    }
+    "fs:allow-write-text-file"
   ]
 }

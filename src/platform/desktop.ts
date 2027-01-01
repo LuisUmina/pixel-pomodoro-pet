@@ -7,6 +7,14 @@ import type { ShellEvent } from "./events";
  * `npm run dev` open the widget in a plain browser, where every call is a
  * no-op instead of a crash.
  */
+/** Cancelling is the user's choice and stays quiet; a failure has to be told. */
+export type ExportResult = "saved" | "cancelled" | "failed";
+
+export type ImportResult =
+  | { readonly status: "read"; readonly content: string }
+  | { readonly status: "cancelled" }
+  | { readonly status: "failed" };
+
 export interface DesktopBridge {
   /** False when running outside Tauri, e.g. a browser dev session. */
   readonly available: boolean;
@@ -23,8 +31,8 @@ export interface DesktopBridge {
   ): Promise<{ success: boolean; error?: string }>;
   notify(title: string, body: string): void;
   hide(): void;
-  exportBackup(jsonContent: string): Promise<boolean>;
-  importBackup(): Promise<string | null>;
+  exportBackup(jsonContent: string): Promise<ExportResult>;
+  importBackup(): Promise<ImportResult>;
 }
 
 const runningInTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -107,12 +115,12 @@ function createTauriBridge(): DesktopBridge {
 
         if (filePath && typeof filePath === "string") {
           await fsApi.writeTextFile(filePath, jsonContent);
-          return true;
+          return "saved";
         }
-        return false;
+        return "cancelled";
       } catch (err) {
         console.error("Export backup failed", err);
-        return false;
+        return "failed";
       }
     },
 
@@ -126,12 +134,12 @@ function createTauriBridge(): DesktopBridge {
         });
 
         if (filePath && typeof filePath === "string") {
-          return await fsApi.readTextFile(filePath);
+          return { status: "read", content: await fsApi.readTextFile(filePath) };
         }
-        return null;
+        return { status: "cancelled" };
       } catch (err) {
         console.error("Import backup failed", err);
-        return null;
+        return { status: "failed" };
       }
     },
   };
@@ -162,26 +170,26 @@ function createBrowserBridge(): DesktopBridge {
         a.click();
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
-        return true;
+        return "saved";
       } catch {
-        return false;
+        return "failed";
       }
     },
     async importBackup() {
-      return new Promise<string | null>((resolve) => {
+      return new Promise<ImportResult>((resolve) => {
         const input = document.createElement("input");
         input.type = "file";
         input.accept = ".json";
-        input.oncancel = () => resolve(null);
+        input.oncancel = () => resolve({ status: "cancelled" });
         input.onchange = () => {
           const file = input.files?.[0];
           if (!file) {
-            resolve(null);
+            resolve({ status: "cancelled" });
             return;
           }
           const reader = new FileReader();
-          reader.onload = () => resolve(reader.result as string);
-          reader.onerror = () => resolve(null);
+          reader.onload = () => resolve({ status: "read", content: reader.result as string });
+          reader.onerror = () => resolve({ status: "failed" });
           reader.readAsText(file);
         };
         input.click();

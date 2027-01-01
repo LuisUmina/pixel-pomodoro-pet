@@ -147,6 +147,15 @@ export const UI_STRINGS = {
     es: "Importar datos desde un archivo JSON",
   },
   "settings.restoreDefaults": { en: "RESTORE DEFAULTS", es: "RESTAURAR VALORES" },
+  "settings.importConfirm": { en: "REPLACE ALL?", es: "¿REEMPLAZAR?" },
+  "settings.restoreConfirm": {
+    en: "RESET, REMINDERS INCLUDED?",
+    es: "¿TODO, RECORDATORIOS INCLUIDOS?",
+  },
+  "settings.exportFailed": {
+    en: "Couldn't save the file. Nothing was exported.",
+    es: "No se pudo guardar el archivo. No se exportó nada.",
+  },
   "settings.exportSuccess": {
     en: "Data exported successfully!",
     es: "¡Datos exportados correctamente!",
