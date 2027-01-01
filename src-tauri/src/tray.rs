@@ -84,7 +84,7 @@ pub fn setup(app: &App) -> Result<(), Box<dyn std::error::Error>> {
             "reset" => emit(app, events::RESET),
             "ghost" => emit(app, events::GHOST),
             "mini" => emit(app, events::MINI),
-            "show" => reveal(app),
+            "show" => window::reveal(app),
             "quit" => app.exit(0),
             _ => {}
         })
@@ -95,7 +95,7 @@ pub fn setup(app: &App) -> Result<(), Box<dyn std::error::Error>> {
                 ..
             } = event
             {
-                reveal(tray.app_handle());
+                window::reveal(tray.app_handle());
             }
         })
         .build(app)?;
@@ -115,12 +115,4 @@ pub fn setup(app: &App) -> Result<(), Box<dyn std::error::Error>> {
 
 fn emit(app: &AppHandle, name: &str) {
     let _ = app.emit(name, ());
-}
-
-/// Brings the widget back in front of the user.
-fn reveal(app: &AppHandle) {
-    if let Some(widget) = window::widget(app) {
-        let _ = widget.show();
-        let _ = widget.set_focus();
-    }
 }

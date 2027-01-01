@@ -12,6 +12,7 @@ import { DEFAULT_CHARACTER_ID, isCharacterId } from "../sprites/characters";
 import {
   DEFAULT_SHORTCUTS,
   SHORTCUT_DEFINITIONS,
+  isSafeGlobalShortcut,
   readShortcuts,
   type ShortcutMap,
 } from "../core/shortcuts";
@@ -380,7 +381,7 @@ function isCompleteShortcuts(value: unknown): boolean {
 }
 
 function isShortcut(value: unknown): boolean {
-  return typeof value === "string" && value.trim() !== "";
+  return typeof value === "string" && isSafeGlobalShortcut(value);
 }
 
 function isQuietUntil(value: unknown): boolean {

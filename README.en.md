@@ -167,7 +167,8 @@ hover:
 
 All of them can be reassigned from settings → shortcuts, with conflict
 detection between them and no ghost binding left behind if the OS rejects
-the new one. The table below shows the defaults.
+the new one. They need Ctrl, Alt or Win (or to be F1–F24): a global hotkey takes
+its keys away from every other app. The table below shows the defaults.
 
 | Hotkey | Action |
 | --- | --- |

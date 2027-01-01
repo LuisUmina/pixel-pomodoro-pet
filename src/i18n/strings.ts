@@ -190,6 +190,10 @@ export const UI_STRINGS = {
     en: "Conflict: that shortcut is already assigned to another action.",
     es: "Conflicto: atajo duplicado entre funciones.",
   },
+  "shortcuts.needsModifier": {
+    en: "Add Ctrl, Alt or Win: a lone key would stop working everywhere else.",
+    es: "Agrega Ctrl, Alt o Win: una tecla sola dejaría de funcionar en el resto del sistema.",
+  },
   "shortcuts.updateFailed": {
     en: "Couldn't update the shortcut.",
     es: "No se pudo actualizar el atajo.",
