@@ -204,7 +204,7 @@ npm run app:build    # instalador NSIS para Windows
 npm run icons        # regenera los iconos desde el sprite del pato
 ```
 
-Requiere Node 20+ y el toolchain de Rust. En Windows además hacen falta las
+Requiere Node 22.12+ o 24+ y el toolchain de Rust. En Windows además hacen falta las
 Build Tools de MSVC y WebView2 (ya viene con Windows 10/11).
 
 ## Arquitectura
