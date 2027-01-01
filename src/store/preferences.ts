@@ -127,9 +127,16 @@ export function isImportablePreferences(raw: unknown): boolean {
 /**
  * Reads preferences defensively: anything missing, malformed or out of range
  * falls back to the default rather than propagating into the timer.
+ *
+ * `language` is the one default that depends on who is asking: the system's
+ * on a first run, the one already on screen when a backup does not say.
  */
-export function loadPreferences(store: JsonStore, today: string): Preferences {
-  const defaults = defaultPreferences(today);
+export function loadPreferences(
+  store: JsonStore,
+  today: string,
+  language: Language = DEFAULT_LANGUAGE,
+): Preferences {
+  const defaults = { ...defaultPreferences(today), language };
   const raw = store.get(STORAGE_KEY);
 
   if (!isRecord(raw)) {
