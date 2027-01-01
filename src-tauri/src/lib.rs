@@ -47,6 +47,7 @@ pub fn run() {
             window::set_click_through,
             window::set_widget_scale,
             window::resize_keep_center,
+            window::open_downloads,
             shortcuts::update_shortcuts,
             tray::update_tray
         ])

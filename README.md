@@ -169,6 +169,10 @@ Para sacar una versión nueva, mira [docs/PUBLICAR.md](docs/PUBLICAR.md).
   del editor.
 - **No roba el foco**: aparece sin robarle el teclado a lo que estés haciendo,
   que es la diferencia entre un widget y un estorbo.
+- **Avisa cuando hay una versión nueva**: le pregunta a GitHub una vez al día,
+  sin enviar tus datos, y la mascota lo comenta una sola vez, nunca con una
+  sesión corriendo. Es lo único para lo que la app usa internet, y se apaga en
+  ajustes.
 - **Recuerda dónde lo dejaste**: posición y tamaño de la ventana, tema, tarea y
   pomodoros del día. Si cierras la app a mitad de un focus, al volver lo
   encuentras en pausa donde estaba; pasadas ocho horas, empieza de cero.

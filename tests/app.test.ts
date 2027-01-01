@@ -31,6 +31,8 @@ const desktop = {
   resizeKeepCenter: vi.fn(),
   updateShortcuts: vi.fn<DesktopBridge["updateShortcuts"]>(),
   updateTray: vi.fn<DesktopBridge["updateTray"]>(),
+  latestRelease: vi.fn<DesktopBridge["latestRelease"]>(),
+  openDownloads: vi.fn(),
   notify: vi.fn(),
   hide: vi.fn(),
   exportBackup: vi.fn<DesktopBridge["exportBackup"]>(),
@@ -112,6 +114,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.useFakeTimers({ now: NOW });
   desktop.updateShortcuts.mockResolvedValue({ success: true });
+  desktop.latestRelease.mockResolvedValue(null);
 
   const context = { clearRect() {}, fillRect() {} } as unknown as CanvasRenderingContext2D;
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as never);
@@ -409,6 +412,87 @@ describe("the shell", () => {
     expect(desktop.updateTray).toHaveBeenCalledTimes(2);
     expect(desktop.updateTray.mock.lastCall?.[0].quit.text).toBe("Salir");
     expect(text("#toggle")).toBe("PAUSA");
+  });
+});
+
+describe("a new version", () => {
+  const DOT = '.titlebar [data-action="settings"]';
+  const minutes = (count: number) => vi.advanceTimersByTimeAsync(count * MINUTE);
+  const said = (): boolean => text("#bubble-text").startsWith("Version 99.0.0 is out");
+
+  beforeEach(() => {
+    desktop.latestRelease.mockResolvedValue("v99.0.0");
+    // No idle chatter, so the bubble only ever holds the announcement.
+    vi.spyOn(Math, "random").mockReturnValue(0.99);
+  });
+
+  it("is announced once and offered in settings", async () => {
+    await boot();
+    expect(desktop.latestRelease).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(2 * MINUTE + 5 * SECOND);
+    expect(text("#bubble-text")).toBe("Version 99.0.0 is out! Get it from the gear up top.");
+    expect($(DOT).dataset["update"]).toBe("true");
+
+    openSettings();
+    expect(text("#set-update-text")).toBe("New version: 99.0.0");
+    click("#set-update-open");
+    expect(desktop.openDownloads).toHaveBeenCalledTimes(1);
+
+    $("#bubble-text").textContent = "";
+    await boot();
+    await minutes(5);
+    expect(said()).toBe(false);
+    expect($(DOT).dataset["update"]).toBe("true");
+    expect(desktop.latestRelease).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for the focus session to end", async () => {
+    await boot();
+    click("#toggle");
+    await minutes(5);
+    expect(said()).toBe(false);
+
+    click("#toggle");
+    await minutes(1);
+    await vi.advanceTimersByTimeAsync(5 * SECOND);
+    expect(said()).toBe(true);
+  });
+
+  it("is never spoken of with the voice off, only shown", async () => {
+    await boot({ preferences: { voice: "off" } });
+    await minutes(5);
+
+    expect(said()).toBe(false);
+    expect($(DOT).dataset["update"]).toBe("true");
+  });
+
+  it("is neither looked for nor shown once switched off, and a reset respects it", async () => {
+    await boot({
+      preferences: { updateCheck: false },
+      update: { checkedAt: 0, latest: "99.0.0", announced: "" },
+    });
+    openSettings();
+    confirm('[data-action="defaults"]');
+    await minutes(5);
+
+    expect(desktop.latestRelease).not.toHaveBeenCalled();
+    expect($("#set-update").hidden).toBe(true);
+    expect($(DOT).dataset["update"]).toBe("false");
+    expect(stored("preferences")["updateCheck"]).toBe(false);
+  });
+
+  it("is asked about again an hour after nobody answered", async () => {
+    desktop.latestRelease.mockResolvedValue(null);
+    await boot();
+    await minutes(1);
+    vi.setSystemTime(Date.now() + 58 * MINUTE);
+    await minutes(1);
+    expect(desktop.latestRelease).toHaveBeenCalledTimes(1);
+
+    await minutes(3);
+    expect(desktop.latestRelease).toHaveBeenCalledTimes(2);
+    expect($(DOT).dataset["update"]).toBe("false");
   });
 });
 

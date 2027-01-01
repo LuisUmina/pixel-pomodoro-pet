@@ -42,6 +42,8 @@ export interface WidgetActions {
   changeQuiet(minutes: number): void;
   changeCharacter(id: string): void;
   changeMiniMode(enabled: boolean): void;
+  changeUpdateCheck(enabled: boolean): void;
+  openDownloads(): void;
   /** Floating checklist under the mascot; only visible while mini mode is on. */
   changeTaskChecklist(enabled: boolean): void;
   /** Opacity while auto-faded; 0 turns auto-fade off. */
@@ -83,6 +85,9 @@ export interface WidgetModel {
   readonly quietMinutesLeft: number;
   readonly characterId: string;
   readonly miniMode: boolean;
+  readonly updateCheck: boolean;
+  /** A newer version than the one running; null when there is none to offer. */
+  readonly newVersion: string | null;
   /** Floating checklist under the mascot; only shown while `miniMode` is on. */
   readonly taskChecklist: boolean;
   /** Opacity while auto-faded; 0 means auto-fade is off. */
@@ -175,6 +180,8 @@ export class Widget {
       changeQuiet: (minutes) => actions.changeQuiet(minutes),
       changeCharacter: (id) => actions.changeCharacter(id),
       changeMiniMode: (enabled) => actions.changeMiniMode(enabled),
+      changeUpdateCheck: (enabled) => actions.changeUpdateCheck(enabled),
+      openDownloads: () => actions.openDownloads(),
       changeDimOpacity: (value) => actions.changeDimOpacity(value),
       changeDailyGoal: (value) => actions.changeDailyGoal(value),
       restoreDefaults: () => actions.restoreDefaults(),
@@ -365,6 +372,9 @@ export class Widget {
       this.#miniButton.setAttribute("aria-pressed", String(model.miniMode));
       this.frame.dataset["mini"] = String(model.miniMode);
       this.#widget.dataset["mini"] = String(model.miniMode);
+    }
+    if (prev?.newVersion !== model.newVersion) {
+      this.#settingsButton.dataset["update"] = String(model.newVersion !== null);
     }
     if (chrome.checklist) {
       this.#checklistButton.setAttribute("aria-pressed", String(model.taskChecklist));

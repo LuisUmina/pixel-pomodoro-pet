@@ -32,11 +32,21 @@ export interface DesktopBridge {
   ): Promise<{ success: boolean; error?: string }>;
   /** Relabels the tray menu for the current language and hotkeys. */
   updateTray(menu: TrayMenu): void;
+  /** The tag of the latest published version, or null when it cannot be known. */
+  latestRelease(): Promise<string | null>;
+  /** Opens the download page in the user's browser. */
+  openDownloads(): void;
   notify(title: string, body: string): void;
   hide(): void;
   exportBackup(jsonContent: string): Promise<ExportResult>;
   importBackup(): Promise<ImportResult>;
 }
+
+/** GitHub's public API. The request carries nothing about the user or the app. */
+const LATEST_RELEASE_URL =
+  "https://api.github.com/repos/LuisUmina/pixel-pomodoro-pet/releases/latest";
+
+const LATEST_RELEASE_TIMEOUT_MS = 10_000;
 
 const runningInTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -97,6 +107,27 @@ function createTauriBridge(): DesktopBridge {
 
     updateTray(menu) {
       void core.then((api) => api.invoke("update_tray", { menu }));
+    },
+
+    async latestRelease() {
+      try {
+        const response = await fetch(LATEST_RELEASE_URL, {
+          cache: "no-store",
+          credentials: "omit",
+          referrerPolicy: "no-referrer",
+          signal: AbortSignal.timeout(LATEST_RELEASE_TIMEOUT_MS),
+        });
+        const release: unknown = response.ok ? await response.json() : null;
+        const tag = (release as { tag_name?: unknown } | null)?.tag_name;
+        return typeof tag === "string" ? tag : null;
+      } catch {
+        // Offline is normal, and not something to bother anyone with.
+        return null;
+      }
+    },
+
+    openDownloads() {
+      void core.then((api) => api.invoke("open_downloads"));
     },
 
     notify(title, body) {
@@ -163,6 +194,9 @@ function createBrowserBridge(): DesktopBridge {
       return Promise.resolve({ success: true });
     },
     updateTray() {},
+    // A page opened with `npm run dev` is not an installed version.
+    latestRelease: () => Promise.resolve(null),
+    openDownloads() {},
     notify(title, body) {
       console.info(`[notification] ${title} — ${body}`);
     },

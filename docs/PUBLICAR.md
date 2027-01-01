@@ -74,5 +74,8 @@ no está firmado con un certificado de pago. Se continúa con *Más información
 ## Instalar encima de una versión anterior
 
 Las tareas, el historial y los ajustes se guardan en otra carpeta, así que
-actualizar no los borra. La app no se actualiza sola: hay que descargar e
-instalar cada versión.
+actualizar no los borra.
+
+La app no se actualiza sola, pero avisa: una vez al día pregunta a GitHub cuál
+es la última versión publicada. Por eso el aviso les llega a todos sin que
+tengas que hacer nada más que publicar. Los borradores no cuentan.

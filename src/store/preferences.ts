@@ -51,6 +51,8 @@ export interface Preferences {
   readonly dimOpacity: number;
   /** Pomodoros that make a good day, shown next to the tally; 0 turns it off. */
   readonly dailyGoal: number;
+  /** Whether to ask GitHub, once a day, if there is a newer version. */
+  readonly updateCheck: boolean;
   /** ISO day that `completedToday` belongs to; a new day resets the count. */
   readonly day: string;
   readonly completedToday: number;
@@ -73,6 +75,7 @@ export function defaultPreferences(day: string): Preferences {
     taskChecklist: false,
     dimOpacity: DEFAULT_DIM_OPACITY,
     dailyGoal: DEFAULT_DAILY_GOAL,
+    updateCheck: true,
     day,
     completedToday: 0,
   };
@@ -83,6 +86,8 @@ export function defaultPreferences(day: string): Preferences {
  * sound, and the day's tally are not in that panel and stay on `current`.
  * `taskChecklist` is: leaving it out kept the mini-mode checklist on after
  * a reset that otherwise returned every other panel control to stock.
+ * `updateCheck` also stays: someone who told the app not to go online should
+ * not have that undone by a reset.
  */
 export function restorePanelDefaults(current: Preferences, shipped: Preferences): Preferences {
   return {
@@ -162,6 +167,7 @@ export function loadPreferences(
         : DEFAULT_DIM_OPACITY,
     dailyGoal:
       typeof raw["dailyGoal"] === "number" ? clampDailyGoal(raw["dailyGoal"]) : DEFAULT_DAILY_GOAL,
+    updateCheck: typeof raw["updateCheck"] === "boolean" ? raw["updateCheck"] : true,
     day: today,
     // Yesterday's tally is not today's.
     completedToday: sameDay ? readCount(raw["completedToday"]) : 0,
@@ -290,6 +296,7 @@ function hasUsablePreference(raw: Record<string, unknown>): boolean {
     typeof raw["taskChecklist"] === "boolean" ||
     isDimOpacity(raw["dimOpacity"]) ||
     isDailyGoal(raw["dailyGoal"]) ||
+    typeof raw["updateCheck"] === "boolean" ||
     isStoredDay(raw["day"]) ||
     isStoredCount(raw["completedToday"])
   );

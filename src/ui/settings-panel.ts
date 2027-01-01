@@ -1,3 +1,4 @@
+import { version } from "../../package.json";
 import { DEFAULT_SETTINGS } from "../core/pomodoro";
 import {
   CUSTOM_REMINDER_MAX_MINUTES,
@@ -40,6 +41,8 @@ export interface SettingsPanelActions {
   changeQuiet(minutes: number): void;
   changeCharacter(id: string): void;
   changeMiniMode(enabled: boolean): void;
+  changeUpdateCheck(enabled: boolean): void;
+  openDownloads(): void;
   /** Opacity while auto-faded; 0 turns auto-fade off. */
   changeDimOpacity(value: number): void;
   /** Pomodoros that make a good day; 0 turns the goal off. */
@@ -61,6 +64,9 @@ export interface SettingsModel {
   readonly quietMinutesLeft: number;
   readonly characterId: string;
   readonly miniMode: boolean;
+  readonly updateCheck: boolean;
+  /** A newer version than the one running; null when there is none to offer. */
+  readonly newVersion: string | null;
   readonly dimOpacity: number;
   readonly dailyGoal: number;
   readonly theme: Theme;
@@ -120,6 +126,9 @@ export class SettingsPanel {
   readonly #autoBreaks: HTMLInputElement;
   readonly #autoFocus: HTMLInputElement;
   readonly #mini: HTMLInputElement;
+  readonly #updateCheck: HTMLInputElement;
+  readonly #update: HTMLElement;
+  readonly #updateText: HTMLElement;
   readonly #sizes: HTMLElement;
   readonly #voices: HTMLElement;
   readonly #languages: HTMLElement;
@@ -164,6 +173,10 @@ export class SettingsPanel {
     this.#autoBreaks = element<HTMLInputElement>("set-auto-breaks");
     this.#autoFocus = element<HTMLInputElement>("set-auto-focus");
     this.#mini = element<HTMLInputElement>("set-mini");
+    this.#updateCheck = element<HTMLInputElement>("set-update-check");
+    this.#update = element("set-update");
+    this.#updateText = element("set-update-text");
+    element("set-app-version").textContent = `v${version}`;
     this.#sizes = element("set-sizes");
     this.#voices = element("set-voice");
     this.#languages = element("set-language");
@@ -199,6 +212,10 @@ export class SettingsPanel {
     this.#mini.addEventListener("change", () =>
       this.actions.changeMiniMode(this.#mini.checked),
     );
+    this.#updateCheck.addEventListener("change", () =>
+      this.actions.changeUpdateCheck(this.#updateCheck.checked),
+    );
+    element("set-update-open").addEventListener("click", () => this.actions.openDownloads());
 
     const exportBtn = this.#root.querySelector<HTMLButtonElement>('[data-action="export-data"]');
     exportBtn?.addEventListener("click", () => this.actions.exportData());
@@ -365,6 +382,12 @@ export class SettingsPanel {
     }
 
     this.#mini.checked = model.miniMode;
+    this.#updateCheck.checked = model.updateCheck;
+    this.#update.hidden = model.newVersion === null;
+    this.#updateText.textContent = t("update.available", this.#language).replace(
+      "{version}",
+      model.newVersion ?? "",
+    );
   }
 
   #numberInputs(): readonly HTMLInputElement[] {
@@ -798,6 +821,8 @@ export function sameSettingsModel(a: SettingsModel, b: SettingsModel): boolean {
     a.quietMinutesLeft === b.quietMinutesLeft &&
     a.characterId === b.characterId &&
     a.miniMode === b.miniMode &&
+    a.updateCheck === b.updateCheck &&
+    a.newVersion === b.newVersion &&
     a.dimOpacity === b.dimOpacity &&
     a.dailyGoal === b.dailyGoal &&
     a.theme.id === b.theme.id
