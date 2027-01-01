@@ -161,7 +161,8 @@ hover:
   whatever you're doing, which is the difference between a widget and a
   nuisance.
 - **Remembers where you left it**: window position and size, theme, task,
-  and today's pomodoros.
+  and today's pomodoros. Close the app halfway through a focus session and
+  it's waiting, paused where it was; after eight hours it starts fresh.
 
 ## Hotkeys
 

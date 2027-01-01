@@ -160,7 +160,8 @@ silueta y el reloj — el resto vuelve al pasar el mouse:
 - **No roba el foco**: aparece sin robarle el teclado a lo que estés haciendo,
   que es la diferencia entre un widget y un estorbo.
 - **Recuerda dónde lo dejaste**: posición y tamaño de la ventana, tema, tarea y
-  pomodoros del día.
+  pomodoros del día. Si cierras la app a mitad de un focus, al volver lo
+  encuentras en pausa donde estaba; pasadas ocho horas, empieza de cero.
 
 ## Atajos
 
