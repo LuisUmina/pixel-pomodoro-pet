@@ -4,6 +4,7 @@ import {
   SHORTCUT_DEFINITIONS,
   findShortcutConflicts,
   hasPrimaryKey,
+  isSafeGlobalShortcut,
   isShortcutAction,
   normalizeShortcut,
   readShortcuts,
@@ -35,6 +36,35 @@ describe("shortcuts domain", () => {
     expect(hasPrimaryKey("Ctrl+Alt")).toBe(false);
     expect(hasPrimaryKey("Ctrl")).toBe(false);
     expect(hasPrimaryKey("")).toBe(false);
+  });
+
+  it("refuses combinations that would take a typing key away from every app", () => {
+    for (const unsafe of ["Backspace", "E", "Space", "Enter", "Shift+E", "Ctrl+Alt", "F25", ""]) {
+      expect(isSafeGlobalShortcut(unsafe), unsafe).toBe(false);
+    }
+    for (const safe of ["Ctrl+E", "alt+space", "Super+K", "F5", "f24", "Shift+F5"]) {
+      expect(isSafeGlobalShortcut(safe), safe).toBe(true);
+    }
+    for (const shipped of Object.values(DEFAULT_SHORTCUTS)) {
+      expect(isSafeGlobalShortcut(shipped), shipped).toBe(true);
+    }
+  });
+
+  it("heals an unsafe shortcut an earlier version already stored", () => {
+    const healed = readShortcuts({ toggle: "Backspace", skip: "Ctrl+Alt", hide: "Ctrl+Alt+J" });
+
+    expect(healed).toEqual({ ...DEFAULT_SHORTCUTS, hide: "Ctrl+Alt+J" });
+  });
+
+  it("never returns a conflicting map, even when a fallback collides in turn", () => {
+    // `toggle` falls back to Ctrl+Alt+Space, which `reset` had claimed.
+    const repaired = readShortcuts({
+      toggle: "Ctrl+X",
+      skip: "Ctrl+X",
+      reset: "Ctrl+Alt+Space",
+    });
+
+    expect(Object.values(findShortcutConflicts(repaired)).every((c) => c === null)).toBe(true);
   });
 
   it("detects shortcut conflicts between actions", () => {

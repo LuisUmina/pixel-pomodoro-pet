@@ -88,6 +88,28 @@ export function hasPrimaryKey(str: string): boolean {
 }
 
 /**
+ * Whether a combination is safe to claim system-wide.
+ *
+ * A global hotkey swallows its keys in every app, so a bare `Backspace` or
+ * `Shift+E` would take that key away from the whole desktop. It needs Ctrl,
+ * Alt or Super; the function keys are the exception, since nobody types them.
+ *
+ * Must stay in sync with `is_safe_global` in `src-tauri/src/shortcuts.rs`.
+ */
+export function isSafeGlobalShortcut(str: string): boolean {
+  const parts = normalizeShortcut(str).split("+");
+  const key = parts[parts.length - 1] ?? "";
+  if (!hasPrimaryKey(key)) {
+    return false;
+  }
+
+  return (
+    /^F([1-9]|1\d|2[0-4])$/.test(key) ||
+    parts.some((part) => part === "Ctrl" || part === "Alt" || part === "Super")
+  );
+}
+
+/**
  * Checks for conflicts between actions in a shortcut map.
  * Returns a map from action ID to conflicting action ID (or null if no conflict).
  */
@@ -135,7 +157,8 @@ export function findShortcutConflicts(
 
 /**
  * Reads shortcut preferences defensively:
- * Validates each action shortcut. If invalid or conflicting, falls back to DEFAULT_SHORTCUTS.
+ * Validates each action shortcut. If invalid, unsafe to claim globally, or
+ * conflicting, falls back to DEFAULT_SHORTCUTS.
  */
 export function readShortcuts(value: unknown): ShortcutMap {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -147,7 +170,7 @@ export function readShortcuts(value: unknown): ShortcutMap {
 
   for (const def of SHORTCUT_DEFINITIONS) {
     const val = raw[def.id];
-    if (typeof val === "string" && val.trim().length > 0) {
+    if (typeof val === "string" && isSafeGlobalShortcut(val)) {
       result[def.id] = normalizeShortcut(val);
     } else {
       result[def.id] = def.defaultShortcut;
@@ -155,12 +178,17 @@ export function readShortcuts(value: unknown): ShortcutMap {
   }
 
   const fullMap = result as ShortcutMap;
-  const conflicts = findShortcutConflicts(fullMap);
 
-  // If any conflicts exist in loaded storage, fall back conflicting ones to defaults
-  for (const def of SHORTCUT_DEFINITIONS) {
-    if (conflicts[def.id] !== null) {
-      fullMap[def.id] = def.defaultShortcut;
+  // Conflicting entries fall back to their defaults. Repeated because a
+  // default can itself collide with another action's custom combination. The
+  // defaults are distinct and each pass restores at least one more of them,
+  // so one pass per action is always enough.
+  for (let pass = 0; pass < SHORTCUT_DEFINITIONS.length; pass += 1) {
+    const conflicts = findShortcutConflicts(fullMap);
+    for (const def of SHORTCUT_DEFINITIONS) {
+      if (conflicts[def.id] !== null) {
+        fullMap[def.id] = def.defaultShortcut;
+      }
     }
   }
 

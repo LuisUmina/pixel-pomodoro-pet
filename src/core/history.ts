@@ -13,7 +13,11 @@
 
 import { isoDay } from "./format";
 
-/** Roughly 53 weeks — enough for a full-year heatmap, small enough to keep. */
+/**
+ * Roughly 53 weeks — enough for a full-year heatmap, small enough to keep.
+ * Both the span the streak and heatmap look back over, and the most days the
+ * log ever holds.
+ */
 export const RETENTION_DAYS = 371;
 
 /** Gap days a week may absorb before a streak actually breaks. */
@@ -89,11 +93,11 @@ export function recordSession(state: HistoryState, day: string): HistoryState {
  * week's only grace day for nothing.
  *
 
- * Bounded to `RETENTION_DAYS` because that is all `days` ever retains, so a
+ * Bounded to `RETENTION_DAYS`, the same window the heatmap shows, so a
  * streak — current or best — cannot be reported past that ceiling. In
  * practice that is a year of near-daily use before it would ever show, and
- * the number it settles on is still the true one for everything that
- * remains in the log, just not further back than the log goes.
+ * the number it settles on is still the true one for everything inside the
+ * window, just not further back than the window goes.
  */
 export function currentStreak(
   days: Readonly<Record<string, number>>,
@@ -176,33 +180,21 @@ function rollingWeekSum(days: Readonly<Record<string, number>>, endDay: string):
 }
 
 /**
- * Drops anything older than the retention window.
+ * Keeps the `RETENTION_DAYS` most recent days on record.
  *
- * Anchored to the latest day actually present in `days`, not to the day of
- * whatever call triggered this prune. `recordSession` always names the day
- * of the event it just recorded, which is normally the latest day there is —
- * but a clock corrected backwards can hand it an earlier one, and anchoring
- * on that day specifically would prune away every entry already recorded
- * after it, deleting real history instead of just aging it out.
+ * Counts entries rather than measuring an age against some reference day,
+ * because every candidate for that reference can come from a wrong clock.
+ * Anchored on the day just recorded, a clock corrected backwards would drop
+ * everything after it. Anchored on the latest day present, one session
+ * logged with the clock years ahead would drop the whole real log, and then
+ * keep dropping each new day until the calendar caught up. Counting bounds
+ * the log just as well, and a bogus day costs one slot.
  */
 function prune(days: Readonly<Record<string, number>>): Record<string, number> {
-  const latest = Object.keys(days).reduce((max, day) => (day > max ? day : max), "");
-  if (latest === "") {
-    return {};
-  }
-
-  const cutoff = shiftIsoDay(latest, -(RETENTION_DAYS - 1));
-  const pruned: Record<string, number> = {};
-
   // ISO day strings sort exactly like the dates they name, so this is a
-  // plain string comparison — no parsing, no timezone to get wrong.
-  for (const [day, count] of Object.entries(days)) {
-    if (day >= cutoff) {
-      pruned[day] = count;
-    }
-  }
-
-  return pruned;
+  // plain string sort — no parsing, no timezone to get wrong.
+  const entries = Object.entries(days).sort(([a], [b]) => (a < b ? -1 : 1));
+  return Object.fromEntries(entries.slice(-RETENTION_DAYS));
 }
 
 /** An ISO day `deltaDays` away from `day`, in local calendar time. */

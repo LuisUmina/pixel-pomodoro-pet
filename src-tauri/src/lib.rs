@@ -14,6 +14,14 @@ use tauri_plugin_window_state::StateFlags;
 /// Boots the desktop app. `main.rs` stays a thin shim around this.
 pub fn run() {
     tauri::Builder::default()
+        // First, as the plugin requires: a second launch has to bow out before
+        // anything else runs. Each copy holds the history and tasks in memory
+        // and saves them whole, so two of them overwrite each other's sessions.
+        // Relaunching is also what people do after hiding the widget and
+        // forgetting it, so the copy already running comes back into view.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            window::reveal(app);
+        }))
         // Size is restored alongside position now that the widget has two
         // very differently sized modes (full card vs. mini): restoring only
         // position would recreate the window at the config's full size, then

@@ -44,11 +44,25 @@ describe("recordSession", () => {
   });
 
   it("never prunes the all-time total, only the day-by-day log", () => {
-    const farApart = record(["2020-01-01", "2026-06-01"]);
+    const full = Array.from({ length: RETENTION_DAYS }, (_, i) => [shiftIsoDay(MON1, i), 1]);
+    const state = recordSession(
+      { ...INITIAL_HISTORY, days: Object.fromEntries(full), totalSessions: RETENTION_DAYS },
+      shiftIsoDay(MON1, RETENTION_DAYS),
+    );
 
-    expect(farApart.totalSessions).toBe(2);
-    expect(farApart.days["2020-01-01"]).toBeUndefined();
-    expect(farApart.days["2026-06-01"]).toBe(1);
+    expect(state.totalSessions).toBe(RETENTION_DAYS + 1);
+    expect(Object.keys(state.days)).toHaveLength(RETENTION_DAYS);
+    expect(state.days[MON1]).toBeUndefined();
+    expect(state.days[shiftIsoDay(MON1, 1)]).toBe(1);
+  });
+
+  it("survives a session recorded while the clock was years ahead", () => {
+    const state = record([MON1, TUE1, "2029-01-01", WED1]);
+
+    // Neither the log from before the bad clock nor the days recorded after
+    // it was fixed may be lost to the one bogus entry.
+    expect(state.days).toEqual({ [MON1]: 1, [TUE1]: 1, [WED1]: 1, "2029-01-01": 1 });
+    expect(currentStreak(state.days, WED1)).toBe(3);
   });
 
   it("tracks the best single day and which day set it", () => {

@@ -41,6 +41,15 @@ pub fn setup(app: &App) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+/// Brings the widget back in front of the user.
+pub fn reveal<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(widget) = widget(app) {
+        let _ = widget.show();
+        let _ = widget.unminimize();
+        let _ = widget.set_focus();
+    }
+}
+
 /// Hides the widget, or brings it back if it is already hidden.
 ///
 /// Handled here rather than in the webview: a hidden window cannot be asked to
@@ -53,8 +62,7 @@ pub fn toggle_visibility<R: Runtime>(app: &AppHandle<R>) {
     if widget.is_visible().unwrap_or(false) {
         let _ = widget.hide();
     } else {
-        let _ = widget.show();
-        let _ = widget.set_focus();
+        reveal(app);
     }
 }
 

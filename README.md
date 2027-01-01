@@ -165,7 +165,8 @@ silueta y el reloj — el resto vuelve al pasar el mouse:
 
 Todos son reasignables desde ajustes → shortcuts, con detección de
 conflictos entre ellos y sin dejar un atajo fantasma si el sistema operativo
-rechaza el nuevo. La tabla muestra los valores por defecto.
+rechaza el nuevo. Tienen que llevar Ctrl, Alt o Win (o ser una tecla F1–F24):
+un atajo global le quita la tecla a todas las demás apps. La tabla muestra los valores por defecto.
 
 | Atajo | Acción |
 | --- | --- |

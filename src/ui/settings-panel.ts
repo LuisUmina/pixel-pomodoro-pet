@@ -19,7 +19,7 @@ import type { Theme } from "../sprites/themes";
 import {
   SHORTCUT_DEFINITIONS,
   findShortcutConflicts,
-  hasPrimaryKey,
+  isSafeGlobalShortcut,
   normalizeShortcut,
   type ShortcutAction,
   type ShortcutMap,
@@ -541,6 +541,11 @@ export class SettingsPanel {
       input.spellcheck = false;
       input.autocomplete = "off";
 
+      const revert = () => {
+        input.value = this.#lastShortcuts?.[def.id] ?? def.defaultShortcut;
+        input.classList.remove("shortcut__input--error");
+      };
+
       input.addEventListener("keydown", (e) => {
         if (e.key === "Tab" || e.key === "Escape") {
           return;
@@ -571,7 +576,11 @@ export class SettingsPanel {
 
         const combined = [...modifiers, key].filter(Boolean).join("+");
         if (combined) {
-          if (key !== "") {
+          if (key !== "" && !isSafeGlobalShortcut(combined)) {
+            revert();
+            this.#shortcutsError.textContent = t("shortcuts.needsModifier", this.#language);
+            this.#shortcutsError.hidden = false;
+          } else if (key !== "") {
             input.value = normalizeShortcut(combined);
             void this.#applyShortcutChanges();
           } else {
@@ -583,14 +592,12 @@ export class SettingsPanel {
       });
 
       const normalizeOrRevert = () => {
-        if (hasPrimaryKey(input.value)) {
+        if (isSafeGlobalShortcut(input.value)) {
           input.value = normalizeShortcut(input.value);
           void this.#applyShortcutChanges();
         } else {
           // Revert to stored value if left incomplete or invalid on blur/change
-          const fallback = this.#lastShortcuts?.[def.id] ?? def.defaultShortcut;
-          input.value = fallback;
-          input.classList.remove("shortcut__input--error");
+          revert();
         }
       };
 

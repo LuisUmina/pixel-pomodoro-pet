@@ -5,7 +5,9 @@ use std::str::FromStr;
 use std::sync::Mutex;
 use tauri::plugin::TauriPlugin;
 use tauri::{App, AppHandle, Emitter, Manager, Runtime};
-use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState as PluginShortcutState};
+use tauri_plugin_global_shortcut::{
+    Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState as PluginShortcutState,
+};
 
 use crate::{events, window};
 
@@ -67,6 +69,12 @@ pub fn update_shortcuts<R: Runtime>(
             Err(e) => return Err(format!("Atajo inválido '{shortcut_str}' para {action_key}: {e}")),
         };
 
+        if !is_safe_global(&shortcut) {
+            return Err(format!(
+                "El atajo '{shortcut_str}' para {action_key} necesita Ctrl, Alt o Super."
+            ));
+        }
+
         if parsed_bindings.insert(shortcut, action).is_some() {
             return Err(format!("El atajo '{shortcut_str}' está asignado a múltiples acciones."));
         }
@@ -126,6 +134,44 @@ pub fn update_shortcuts<R: Runtime>(
 /// not change. Must stay in sync with `src/core/shortcut-register.ts`.
 fn tolerate_register_error(best_effort: bool, was_unchanged: bool) -> bool {
     best_effort || was_unchanged
+}
+
+/// A global hotkey swallows its keys in every app, so a lone letter or
+/// `Backspace` must never be claimed, whatever the webview asks for. Function
+/// keys are fine alone. Must stay in sync with `isSafeGlobalShortcut` in
+/// `src/core/shortcuts.ts`.
+fn is_safe_global(shortcut: &Shortcut) -> bool {
+    use Code::*;
+
+    shortcut
+        .mods
+        .intersects(Modifiers::CONTROL | Modifiers::ALT | Modifiers::SUPER | Modifiers::META)
+        || matches!(
+            shortcut.key,
+            F1 | F2
+                | F3
+                | F4
+                | F5
+                | F6
+                | F7
+                | F8
+                | F9
+                | F10
+                | F11
+                | F12
+                | F13
+                | F14
+                | F15
+                | F16
+                | F17
+                | F18
+                | F19
+                | F20
+                | F21
+                | F22
+                | F23
+                | F24
+        )
 }
 
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
@@ -189,7 +235,26 @@ pub fn setup(app: &App) -> Result<(), Box<dyn std::error::Error>> {
 
 #[cfg(test)]
 mod tests {
-    use super::tolerate_register_error;
+    use super::{default_bindings, is_safe_global, tolerate_register_error};
+    use std::str::FromStr;
+    use tauri_plugin_global_shortcut::Shortcut;
+
+    fn safe(shortcut: &str) -> bool {
+        is_safe_global(&Shortcut::from_str(shortcut).unwrap())
+    }
+
+    #[test]
+    fn a_global_shortcut_needs_a_modifier_unless_it_is_a_function_key() {
+        for shortcut in ["Backspace", "E", "Space", "Enter", "Shift+E"] {
+            assert!(!safe(shortcut), "{shortcut} would be swallowed system-wide");
+        }
+        for shortcut in ["Ctrl+E", "Alt+Space", "Super+K", "F5", "F24", "Shift+F5"] {
+            assert!(safe(shortcut), "{shortcut} should be allowed");
+        }
+        for (action, shortcut) in default_bindings() {
+            assert!(safe(shortcut), "the default for {action} must be allowed");
+        }
+    }
 
     #[test]
     fn interactive_edit_rolls_back_only_a_changed_key_failure() {
