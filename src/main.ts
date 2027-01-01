@@ -35,9 +35,15 @@ import {
   type TasksState,
 } from "./core/tasks";
 import { Ticker } from "./core/ticker";
+import {
+  restoreSession,
+  shouldSaveSession,
+  snapshotSession,
+  type SessionSnapshot,
+} from "./core/session";
 import { storedShortcutsAfterRestore } from "./core/shortcut-register";
 import { DEFAULT_SHORTCUTS, type ShortcutMap } from "./core/shortcuts";
-import type { Phase, PomodoroEvent, PomodoroSettings } from "./core/types";
+import type { Phase, PomodoroEvent, PomodoroSettings, PomodoroState } from "./core/types";
 import { applyLanguage } from "./i18n/apply";
 import type { Language } from "./i18n/language";
 import { t } from "./i18n/strings";
@@ -60,6 +66,7 @@ import {
   restorePanelDefaults,
   savePreferences,
 } from "./store/preferences";
+import { loadSession, saveSession } from "./store/session";
 import { loadTasks, readLegacyTaskText, saveTasks } from "./store/tasks";
 import { AutoDim } from "./ui/auto-dim";
 import type { HistoryModel } from "./ui/history-panel";
@@ -93,10 +100,12 @@ function main(): void {
     }
   }
 
-  let state = createInitialState(preferences.settings, {
+  let state: PomodoroState = {
+    ...restoreSession(loadSession(browserStore), preferences.settings, Date.now()),
     task: activeTaskText(tasks),
     completedToday: preferences.completedToday,
-  });
+  };
+  let savedSession: SessionSnapshot | null = null;
 
   let uiScale = preferences.uiScale;
   let appliedWindowScale: number | null = null;
@@ -259,6 +268,7 @@ function main(): void {
     }
 
     autoDim.setEnabled(state.status === "running" && preferences.dimOpacity > 0);
+    keepSession();
     save();
     render();
     if (
@@ -772,6 +782,15 @@ function main(): void {
     };
   }
 
+  /** Leaves the timer on disk, so closing the app does not lose the session. */
+  function keepSession(): void {
+    const now = Date.now();
+    if (shouldSaveSession(savedSession, state, now)) {
+      savedSession = snapshotSession(state, now);
+      saveSession(browserStore, savedSession);
+    }
+  }
+
   function save(): void {
     preferences = withCompletedToday(preferences, state.completedToday);
 
@@ -853,6 +872,9 @@ function main(): void {
     }
 
     expireQuiet(now);
+    // Keeps a paused or idle timer's snapshot current. Nothing dispatches
+    // then, and its age is what tells a restart from another sitting.
+    keepSession();
 
     // Resting has nothing else forcing a repaint the way a dispatch or a
     // rollover already does -- an idle widget nobody touches would otherwise
@@ -905,6 +927,9 @@ function main(): void {
   document.addEventListener("contextmenu", (event) => event.preventDefault());
 
   widget.start();
+  // The restored timer replaces the snapshot it came from right away, so a
+  // break that already had the time away taken off never loses it twice.
+  keepSession();
   if (JSON.stringify(preferences.shortcuts) !== JSON.stringify(DEFAULT_SHORTCUTS)) {
     void desktop.updateShortcuts(preferences.shortcuts, { bestEffort: true });
   }
