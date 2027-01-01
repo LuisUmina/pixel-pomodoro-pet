@@ -1,6 +1,7 @@
 [package]
 name = "pixel-pomodoro-pet"
-version = "0.1.0"
+# Not shown anywhere: the app takes its version from package.json.
+version = "0.0.0"
 description = "Pomodoro de escritorio siempre visible con una mascota pixel-art developer"
 authors = ["LuisUmina"]
 edition = "2021"
