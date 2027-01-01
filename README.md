@@ -104,7 +104,8 @@ Para sacar una versión nueva, mira [docs/PUBLICAR.md](docs/PUBLICAR.md).
   puede hablar en cualquier voz) y `OFF` para callarla— y frases que saben en
   qué fase estás, cuántos pomodoros llevas y qué hora es. Clic para
   descartar.
-- **Toda la app en inglés o en español**, un chip más en ajustes. No es
+- **Toda la app en inglés o en español**: empieza en el idioma de Windows, y
+  se cambia con un chip más en ajustes. No es
   media traducción: interfaz, las más de 130 frases del catálogo y los cinco
   packs de recordatorios cambian juntos, sin reiniciar. Por diseño, los dos
   idiomas comparten un único origen de verdad para *cuándo* sale cada frase

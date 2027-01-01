@@ -102,7 +102,8 @@ signed, so Windows may show a warning: *More info* → *Run anyway*.
   any character can speak in any voice), and `OFF` to silence it— with lines
   that know what phase you're in, how many pomodoros you've done, and what
   time it is. Click to dismiss.
-- **The whole app in English or Spanish**, one more chip in settings. Not a
+- **The whole app in English or Spanish**: it starts in the language Windows
+  is in, and one more chip in settings changes it. Not a
   half-translation: the interface, the catalogue's 130+ lines and all five
   reminder packs switch together, no restart. By design, the two languages
   share a single source of truth for *when* each line fires (trigger, tone,
