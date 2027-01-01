@@ -121,7 +121,8 @@ silueta y el reloj — el resto vuelve al pasar el mouse:
   pueden desactivarse fácilmente desde los ajustes si prefieres trabajar en
   silencio absoluto.
 - **Modo silencio** de 30 min, 1 h o 2 h para llamadas y presentaciones. Se
-  anuncia en la barra de título con lo que le queda y se apaga solo.
+  anuncia en la barra de título con lo que le queda y se apaga solo. Calla
+  también los sonidos y la notificación de fin de fase.
 - **Checklist del día**: el mismo campo de siempre, pero ahora respaldado por
   tareas de verdad. Escribir ahí solo renombra la tarea activa — una segunda
   tarea siempre se agrega desde el panel de la lista (☰, junto al campo), con
@@ -145,8 +146,8 @@ silueta y el reloj — el resto vuelve al pasar el mouse:
   solo la interfaz.
 - **Reloj en fuente pixel propia**, dibujada con el mismo motor de sprites que
   la mascota. Nítida a cualquier escala y sin un solo asset binario.
-- **Auto-fade**: seis segundos después de arrancar una sesión el widget baja de
-  opacidad y vuelve al pasar el mouse. Sin esto, algo que se superpone a todo
+- **Auto-fade**: con una sesión corriendo, seis segundos después de que dejas
+  de usarlo el widget baja de opacidad, y vuelve al pasar el mouse. Sin esto, algo que se superpone a todo
   se vuelve insoportable en una hora. El nivel (20/40/65 %, o apagado del todo)
   se elige en ajustes.
 - **Modo click-through**: el widget deja de capturar el mouse por completo y
@@ -227,8 +228,9 @@ Once decisiones que vale la pena explicar:
 reloj ni el DOM, así que los casos incómodos —descanso largo al cuarto round,
 saltar una fase, auto-start— se prueban sin levantar la app. El `Ticker` mide
 tiempo real transcurrido en vez de confiar en que el `setInterval` disparó
-puntual, de modo que una webview throttleada o un portátil suspendido no
-desfasan la cuenta.
+puntual, de modo que una webview throttleada no desfasa la cuenta. Un salto de
+más de dos minutos es un portátil suspendido: un focus queda en pausa donde
+estaba, sin contar el pomodoro, y un descanso sigue corriendo.
 
 **Los sprites son datos, no imágenes.** Cada personaje es un JSON en
 `sprites/characters/` con su grilla, sus parches y sus conductas — el motor no

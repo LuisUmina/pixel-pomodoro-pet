@@ -1,6 +1,6 @@
 import "./ui/styles.css";
 
-import { playChime } from "./audio/chime";
+import { playChime, type ChimeName } from "./audio/chime";
 import {
   INITIAL_DIALOGUE,
   allowAmbient,
@@ -11,8 +11,8 @@ import {
 import { completionNotice, formatClock, isoDay } from "./core/format";
 import { miniDispatchNeedsResize, shouldSkipMiniResize } from "./core/mini-footprint";
 import { currentStreak, heatmap, recordSession } from "./core/history";
-import { computeMood } from "./core/mood";
-import { createInitialState, isBreak, reduce, withSettings } from "./core/pomodoro";
+import { computeMood, noteWork, stretchMs, type WorkStretch } from "./core/mood";
+import { createInitialState, isBreak, reduce, tickEvent, withSettings } from "./core/pomodoro";
 import { isQuiet, quietMinutesLeft, quietUntilFrom } from "./core/quiet";
 import { withCompletedToday, preferencesUnchanged } from "./core/persist-skip";
 import {
@@ -41,6 +41,7 @@ import type { Phase, PomodoroEvent, PomodoroSettings } from "./core/types";
 import { applyLanguage } from "./i18n/apply";
 import type { Language } from "./i18n/language";
 import { t } from "./i18n/strings";
+import { trayMenu } from "./i18n/tray-menu";
 import { catalogFor } from "./messages/catalog";
 import type { Mood, Trigger, Voice } from "./messages/types";
 import { clampDailyGoal } from "./dailyGoal";
@@ -109,7 +110,9 @@ function main(): void {
   let history = loadHistory(browserStore);
   // Not persisted, same as `dialogue`'s cooldown clock and `ghost` -- a
   // restart is a fair, simple place for the tiredness read to reset.
-  let lastBreakEndedAt = Date.now();
+  let workStretch: WorkStretch | null = null;
+  /** Last task active while the current focus session ran. */
+  let sessionTaskId: string | null = null;
   let mood: Mood = computeMood({
     completedToday: state.completedToday,
     currentStreak: currentStreak(history.days, isoDay(new Date())),
@@ -137,13 +140,14 @@ function main(): void {
     toggleSound: () => {
       preferences = { ...preferences, soundEnabled: !preferences.soundEnabled };
       save();
-      if (preferences.soundEnabled) {
-        playChime("start");
-      }
+      chime("start");
       render();
     },
     toggleGhost: () => setGhost(!ghost),
-    hide: () => desktop.hide(),
+    hide: () => {
+      autoDim.pointerLeft();
+      desktop.hide();
+    },
     changeSettings: (settings) => applySettings(settings),
     changeScale: (scale, persist) => applyScale(scale, persist),
     changeVoice: (voice) => applyVoice(voice),
@@ -185,7 +189,7 @@ function main(): void {
     viewTasks: () => ({ tasks: tasks.tasks, activeId: tasks.activeId }),
   });
 
-  const ticker = new Ticker((elapsedMs) => dispatch({ type: "tick", elapsedMs }));
+  const ticker = new Ticker((elapsedMs) => dispatch(tickEvent(state, elapsedMs)));
   const autoDim = new AutoDim(widget.frame);
 
   function dispatch(event: PomodoroEvent): void {
@@ -203,6 +207,10 @@ function main(): void {
     const transition = reduce(state, event, preferences.settings);
     state = transition.state;
 
+    if (event.type === "tick" && wasRunning && phaseBefore === "focus") {
+      workStretch = noteWork(workStretch, Date.now());
+    }
+
     let spoke = true;
     if (transition.completed) {
       announce(transition.completed);
@@ -212,26 +220,32 @@ function main(): void {
         saveHistory(browserStore, history);
         widget.refreshHistory();
 
-        tasks = attributePomodoro(tasks);
+        tasks = attributePomodoro(tasks, sessionTaskId);
+        sessionTaskId = null;
         saveTasks(browserStore, tasks);
         widget.refreshTasks();
       } else {
         // A completed break, not a skipped one -- this is the "real break"
         // the weary read is timed from.
-        lastBreakEndedAt = Date.now();
+        workStretch = null;
       }
 
       refreshMood();
       say(transition.completed === "focus" ? "focusDone" : "breakDone");
     } else if (!wasRunning && state.status === "running") {
-      if (preferences.soundEnabled) {
-        playChime("start");
-      }
+      chime("start");
       say(isBreak(state.phase) ? "breakStart" : "focusStart");
     } else if (wasRunning && state.status === "paused") {
       say("paused");
     } else {
       spoke = false;
+    }
+
+    if (event.type === "skip" || event.type === "reset") {
+      sessionTaskId = null;
+    }
+    if (state.status === "running" && state.phase === "focus" && tasks.activeId !== null) {
+      sessionTaskId = tasks.activeId;
     }
 
     if (event.type === "tick" && wasRunning) {
@@ -259,13 +273,21 @@ function main(): void {
     }
   }
 
-  function announce(phase: Phase): void {
-    const notice = completionNotice(phase, preferences.language);
-    desktop.notify(notice.title, notice.body);
-
-    if (preferences.soundEnabled) {
-      playChime(phase === "focus" ? "focusDone" : "breakDone");
+  /** The one way anything makes a sound, so quiet and the sound switch always hold. */
+  function chime(name: ChimeName): void {
+    if (preferences.soundEnabled && !isQuiet(preferences.quietUntil, Date.now())) {
+      playChime(name);
     }
+  }
+
+  function announce(phase: Phase): void {
+    // Quiet is for calls and screen shares, where a system notification is as
+    // unwelcome as a sound. The celebration below still marks the moment.
+    if (!isQuiet(preferences.quietUntil, Date.now())) {
+      const notice = completionNotice(phase, preferences.language);
+      desktop.notify(notice.title, notice.body);
+    }
+    chime(phase === "focus" ? "focusDone" : "breakDone");
 
     celebrating = true;
     if (celebrationTimer !== null) {
@@ -521,7 +543,8 @@ function main(): void {
       celebrating = false;
       dialogue = INITIAL_DIALOGUE;
       reminders = INITIAL_REMINDERS;
-      lastBreakEndedAt = Date.now();
+      workStretch = null;
+      sessionTaskId = null;
 
       history = loadHistory(browserStore);
       tasks = loadTasks(browserStore);
@@ -593,6 +616,9 @@ function main(): void {
   function setGhost(enabled: boolean): void {
     ghost = enabled;
     desktop.setClickThrough(enabled);
+    if (enabled) {
+      autoDim.pointerLeft();
+    }
     render();
   }
 
@@ -699,8 +725,8 @@ function main(): void {
   }
 
   /**
-   * Recomputes `mood` from the day's tally, the streak and how long it has
-   * been since a real break. Not run on every tick -- `currentStreak` walks
+   * Recomputes `mood` from the day's tally, the streak and how long work has
+   * gone on without a real break. Not run on every tick -- `currentStreak` walks
    * up to a year of history, the same cost the heatmap avoids paying behind
    * a closed panel. Called only at points the inputs can actually have
    * moved: a phase completing, and the periodic ambient check for the one
@@ -710,7 +736,7 @@ function main(): void {
     mood = computeMood({
       completedToday: state.completedToday,
       currentStreak: currentStreak(history.days, isoDay(new Date())),
-      msSinceBreak: Date.now() - lastBreakEndedAt,
+      msSinceBreak: stretchMs(workStretch, Date.now()),
     });
   }
 
@@ -751,7 +777,27 @@ function main(): void {
     savePreferences(browserStore, preferences);
   }
 
+  let trayLanguage: Language | null = null;
+  let trayShortcuts: ShortcutMap | null = null;
+
+  /**
+   * Keeps the tray menu in step with the language and hotkeys. Hangs off
+   * `render()` so no path that changes either can forget it; comparing
+   * references keeps the unchanged case free.
+   */
+  function syncTray(): void {
+    const { language, shortcuts } = preferences;
+    if (language === trayLanguage && shortcuts === trayShortcuts) {
+      return;
+    }
+
+    trayLanguage = language;
+    trayShortcuts = shortcuts;
+    desktop.updateTray(trayMenu(language, shortcuts));
+  }
+
   function render(): void {
+    syncTray();
     widget.render({
       state,
       settings: preferences.settings,
@@ -794,9 +840,9 @@ function main(): void {
 
     expireQuiet(now);
 
-    // A weary crossing has nothing else forcing a repaint the way a
-    // dispatch or a rollover already does -- an idle widget nobody touches
-    // would otherwise say it's tired while still drawing the awake pose.
+    // Resting has nothing else forcing a repaint the way a dispatch or a
+    // rollover already does -- an idle widget nobody touches would otherwise
+    // be rested while still drawing the weary pose.
     refreshMood();
     render();
 

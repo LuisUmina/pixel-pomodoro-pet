@@ -75,6 +75,25 @@ export function withSettings(
   };
 }
 
+/**
+ * A gap between ticks longer than this means the machine slept. Comfortably
+ * above the once-a-minute firing a webview throttles hidden timers down to.
+ */
+export const SUSPEND_GAP_MS = 2 * 60_000;
+
+/**
+ * What a slice of wall-clock time means to the timer.
+ *
+ * Nobody focuses through a closed lid, so a focus session the machine slept
+ * through pauses where it was: the gap neither counts down nor earns the
+ * pomodoro. A break keeps counting, because time away is exactly what it is.
+ */
+export function tickEvent(state: PomodoroState, elapsedMs: number): PomodoroEvent {
+  return state.phase === "focus" && elapsedMs > SUSPEND_GAP_MS
+    ? { type: "pause" }
+    : { type: "tick", elapsedMs };
+}
+
 /** Fraction of the current phase already spent, clamped to 0..1. */
 export function progress(state: PomodoroState): number {
   if (state.totalMs <= 0) {

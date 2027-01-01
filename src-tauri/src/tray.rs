@@ -1,10 +1,43 @@
 //! Tray icon: the way back to the widget once it has been hidden.
 
+use std::collections::HashMap;
+
+use serde::Deserialize;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{App, AppHandle, Emitter};
+use tauri::{App, AppHandle, Emitter, Manager, State, Wry};
 
 use crate::{events, window};
+
+/// The menu items the webview may relabel, by id.
+pub struct TrayItems(HashMap<&'static str, MenuItem<Wry>>);
+
+#[derive(Deserialize)]
+pub struct TrayItemText {
+    text: String,
+    accelerator: Option<String>,
+}
+
+/// Relabels the menu. The language and the hotkeys are preferences, which only
+/// the webview knows; until it reports them the menu shows what `setup` wrote.
+/// Ids mirror `src/i18n/tray-menu.ts`.
+#[tauri::command]
+pub fn update_tray(
+    items: State<'_, TrayItems>,
+    menu: HashMap<String, TrayItemText>,
+) -> Result<(), String> {
+    for (id, entry) in menu {
+        let Some(item) = items.0.get(id.as_str()) else {
+            return Err(format!("unknown tray item: {id}"));
+        };
+
+        item.set_text(entry.text)
+            .and_then(|()| item.set_accelerator(entry.accelerator))
+            .map_err(|error| error.to_string())?;
+    }
+
+    Ok(())
+}
 
 pub fn setup(app: &App) -> Result<(), Box<dyn std::error::Error>> {
     let toggle = MenuItem::with_id(app, "toggle", "Start / Pause", true, Some("Ctrl+Alt+Space"))?;
@@ -66,6 +99,16 @@ pub fn setup(app: &App) -> Result<(), Box<dyn std::error::Error>> {
             }
         })
         .build(app)?;
+
+    app.manage(TrayItems(HashMap::from([
+        ("toggle", toggle),
+        ("skip", skip),
+        ("reset", reset),
+        ("ghost", ghost),
+        ("mini", mini),
+        ("show", show),
+        ("quit", quit),
+    ])));
 
     Ok(())
 }

@@ -105,7 +105,13 @@ export class TasksPanel {
     // Otherwise the row's own click, right behind it, would also fire and
     // fight over whether this task ends up active or not.
     box.addEventListener("click", (event) => event.stopPropagation());
-    box.addEventListener("change", () => this.#guardedAction(() => this.actions.toggleDone(task.id)));
+    box.addEventListener("change", () => {
+      // The checkbox has already flipped itself by now, so a dropped action
+      // has to undo that or the row shows a state that was never saved.
+      if (!this.#guardedAction(() => this.actions.toggleDone(task.id))) {
+        box.checked = task.done;
+      }
+    });
 
     const text = document.createElement("span");
     text.className = "task-item__text";
@@ -139,14 +145,16 @@ export class TasksPanel {
     return row;
   }
 
-  #guardedAction(run: () => void): void {
+  /** Returns whether `run` actually fired, so a rejected checkbox click can be undone. */
+  #guardedAction(run: () => void): boolean {
     const now = Date.now();
     if (now - this.#lastActionAt < ACTION_GUARD_MS) {
-      return;
+      return false;
     }
 
     this.#lastActionAt = now;
     run();
+    return true;
   }
 
   #submitNew(): void {

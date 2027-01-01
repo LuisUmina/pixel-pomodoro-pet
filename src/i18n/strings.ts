@@ -28,6 +28,8 @@ export const UI_STRINGS = {
     es: "Ocultar — Ctrl+Alt+H para volver a mostrarlo",
   },
   "titlebar.close": { en: "Close", es: "Cerrar" },
+  "tray.show": { en: "Show widget", es: "Mostrar el widget" },
+  "tray.quit": { en: "Quit", es: "Salir" },
   "bubble.dismiss": { en: "Click to dismiss", es: "Clic para cerrar" },
 
   "task.placeholder": { en: "what are you working on?", es: "¿en qué estás trabajando?" },

@@ -89,6 +89,43 @@ describe("AutoDim", () => {
     expect(classList.remove).toHaveBeenCalledWith("is-dimmed");
   });
 
+  it("stays awake while the pointer rests on it, and dims after it leaves", () => {
+    const dim = attach();
+    listeners["pointerenter"]?.forEach((fn) => fn());
+    dim.setEnabled(true);
+
+    vi.advanceTimersByTime(60_000);
+    expect(classList.add).not.toHaveBeenCalled();
+
+    listeners["pointerleave"]?.forEach((fn) => fn());
+    vi.advanceTimersByTime(1_000);
+    expect(classList.add).toHaveBeenCalledWith("is-dimmed");
+  });
+
+  it("restarts the countdown on every key typed", () => {
+    const dim = attach();
+    dim.setEnabled(true);
+
+    for (let i = 0; i < 5; i += 1) {
+      vi.advanceTimersByTime(900);
+      listeners["keydown"]?.forEach((fn) => fn());
+    }
+    expect(classList.add).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(1_000);
+    expect(classList.add).toHaveBeenCalledWith("is-dimmed");
+  });
+
+  it("dims when told the pointer left, for a widget that cannot hear it", () => {
+    const dim = attach();
+    listeners["pointerenter"]?.forEach((fn) => fn());
+    dim.setEnabled(true);
+
+    dim.pointerLeft();
+    vi.advanceTimersByTime(1_000);
+    expect(classList.add).toHaveBeenCalledWith("is-dimmed");
+  });
+
   it("pointerenter always wakes, even inside the throttle window", () => {
     const dim = attach();
     dim.setEnabled(true);
