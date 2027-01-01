@@ -127,7 +127,7 @@ export interface AmbientCheck {
  * Nothing at all while a session runs: interrupting focus is the one thing
  * this whole feature has to avoid. That covers the wake-up greeting too —
  * a machine that slept through a session comes back to a timer about to
- * announce its own completion, and two lines racing is worse than one.
+ * announce its own pause or completion, and two lines racing is worse than one.
  */
 export function ambientTrigger(check: AmbientCheck): Trigger | null {
   if (check.running) {

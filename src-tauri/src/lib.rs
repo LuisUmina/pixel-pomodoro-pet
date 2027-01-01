@@ -39,7 +39,8 @@ pub fn run() {
             window::set_click_through,
             window::set_widget_scale,
             window::resize_keep_center,
-            shortcuts::update_shortcuts
+            shortcuts::update_shortcuts,
+            tray::update_tray
         ])
         .run(tauri::generate_context!())
         .expect("failed to start pixel-pomodoro-pet");

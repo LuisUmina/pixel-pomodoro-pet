@@ -16,7 +16,7 @@ export interface MoodInput {
   readonly completedToday: number;
   /** Current day streak, from `core/history.ts`. */
   readonly currentStreak: number;
-  /** Real time elapsed since the last completed break today. */
+  /** Length of the current work stretch, from {@link stretchMs}. */
   readonly msSinceBreak: number;
 }
 
@@ -28,6 +28,32 @@ export const WEARY_COMPLETED_TODAY = 8;
 
 /** A streak this long, without already being weary, reads as riding momentum. */
 export const ENERGIZED_STREAK_DAYS = 3;
+
+/** Time away from focus this long rests you as well as a completed break does. */
+export const REST_GAP_MS = 15 * 60_000;
+
+/** Work with no real break in it. Null, where used, means freshly rested. */
+export interface WorkStretch {
+  readonly startedAt: number;
+  readonly lastWorkedAt: number;
+}
+
+/** Extends the stretch with focus time at `now`, or opens a new one after a rest. */
+export function noteWork(stretch: WorkStretch | null, now: number): WorkStretch {
+  return stretch === null || now - stretch.lastWorkedAt >= REST_GAP_MS
+    ? { startedAt: now, lastWorkedAt: now }
+    : { ...stretch, lastWorkedAt: now };
+}
+
+/**
+ * How long the stretch has run. Zero once enough idle time has gone by:
+ * otherwise a widget left open overnight would greet the morning exhausted.
+ */
+export function stretchMs(stretch: WorkStretch | null, now: number): number {
+  return stretch === null || now - stretch.lastWorkedAt >= REST_GAP_MS
+    ? 0
+    : stretch.lastWorkedAt - stretch.startedAt;
+}
 
 export function computeMood(input: MoodInput): Mood {
   if (input.msSinceBreak >= WEARY_BREAK_GAP_MS || input.completedToday >= WEARY_COMPLETED_TODAY) {

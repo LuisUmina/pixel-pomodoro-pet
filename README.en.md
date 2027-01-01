@@ -122,6 +122,7 @@ hover:
   toggled off from the settings if you prefer to work in absolute silence.
 - **Quiet mode** for 30 min, 1 h or 2 h, for calls and presentations.
   Announced in the title bar with how much is left, and turns itself off.
+  It also holds back the sounds and the end-of-phase notification.
 - **A checklist for the day**: the same field as always, now backed by real
   tasks. Typing in it only ever renames the active task — a second task
   always gets added from the list panel (☰, next to the field), with an
@@ -144,8 +145,8 @@ hover:
   interface.
 - **A clock in its own pixel font**, drawn with the same sprite engine as the
   mascot. Crisp at any scale, without a single binary asset.
-- **Auto-fade**: six seconds after a session starts, the widget drops in
-  opacity and comes back on hover. Without this, something that overlaps
+- **Auto-fade**: while a session runs, six seconds after you stop using it
+  the widget drops in opacity, and comes back on hover. Without this, something that overlaps
   everything else becomes unbearable within the hour. The level (20/40/65%,
   or off entirely) is chosen in settings.
 - **Click-through mode**: the widget stops capturing the mouse entirely and
@@ -228,8 +229,9 @@ Eleven decisions worth explaining:
 touches the clock or the DOM, so the awkward cases — a long break on the
 fourth round, skipping a phase, auto-start — get tested without booting the
 app. The `Ticker` measures real elapsed time instead of trusting that
-`setInterval` fired on schedule, so a throttled webview or a suspended laptop
-never throws the count off.
+`setInterval` fired on schedule, so a throttled webview never throws the count
+off. A jump of more than two minutes is a suspended laptop: a focus session
+pauses where it was, without earning the pomodoro, and a break keeps running.
 
 **Sprites are data, not images.** Each character is a JSON file in
 `sprites/characters/` with its grid, its patches and its behaviors — the

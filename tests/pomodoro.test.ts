@@ -7,6 +7,8 @@ import {
   progress,
   reduce,
   withSettings,
+  SUSPEND_GAP_MS,
+  tickEvent,
 } from "../src/core/pomodoro";
 import type { PomodoroEvent, PomodoroSettings, PomodoroState } from "../src/core/types";
 
@@ -74,6 +76,31 @@ describe("tick", () => {
     ]);
 
     expect(state.remainingMs).toBe(phaseDurationMs("focus", settings) - 2_000);
+  });
+});
+
+describe("tickEvent", () => {
+  const focus = run(createInitialState(settings), [{ type: "start" }]).state;
+
+  it("passes ordinary and throttled gaps through as ticks", () => {
+    for (const elapsedMs of [250, 60_000, SUSPEND_GAP_MS]) {
+      expect(tickEvent(focus, elapsedMs)).toEqual({ type: "tick", elapsedMs });
+    }
+  });
+
+  it("pauses a focus session the machine slept through, where it was", () => {
+    const working = reduce(focus, { type: "tick", elapsedMs: 60_000 }, settings).state;
+    const transition = reduce(working, tickEvent(working, 8 * 60 * 60_000), settings);
+
+    expect(transition.completed).toBeUndefined();
+    expect(transition.state).toEqual({ ...working, status: "paused" });
+  });
+
+  it("lets a break run out while the machine sleeps", () => {
+    const resting = { ...focus, phase: "shortBreak" as const };
+    const transition = reduce(resting, tickEvent(resting, 8 * 60 * 60_000), settings);
+
+    expect(transition.completed).toBe("shortBreak");
   });
 });
 

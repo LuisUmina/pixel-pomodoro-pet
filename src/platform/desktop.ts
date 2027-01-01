@@ -1,3 +1,4 @@
+import type { TrayMenu } from "../i18n/tray-menu";
 import type { ShellEvent } from "./events";
 
 /**
@@ -29,6 +30,8 @@ export interface DesktopBridge {
     shortcuts: Record<string, string>,
     options?: { bestEffort?: boolean },
   ): Promise<{ success: boolean; error?: string }>;
+  /** Relabels the tray menu for the current language and hotkeys. */
+  updateTray(menu: TrayMenu): void;
   notify(title: string, body: string): void;
   hide(): void;
   exportBackup(jsonContent: string): Promise<ExportResult>;
@@ -90,6 +93,10 @@ function createTauriBridge(): DesktopBridge {
       } catch (err: unknown) {
         return { success: false, error: String(err) };
       }
+    },
+
+    updateTray(menu) {
+      void core.then((api) => api.invoke("update_tray", { menu }));
     },
 
     notify(title, body) {
@@ -155,6 +162,7 @@ function createBrowserBridge(): DesktopBridge {
     updateShortcuts() {
       return Promise.resolve({ success: true });
     },
+    updateTray() {},
     notify(title, body) {
       console.info(`[notification] ${title} — ${body}`);
     },

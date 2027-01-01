@@ -197,6 +197,23 @@ describe("attributePomodoro", () => {
   it("is a no-op with nothing active", () => {
     expect(attributePomodoro(INITIAL_TASKS)).toBe(INITIAL_TASKS);
   });
+
+  it("credits the task worked on when it was ticked off before the bell", () => {
+    const working = renameActive(INITIAL_TASKS, "fix login bug", "t1", TODAY);
+    const credited = attributePomodoro(toggleDone(working, "t1"), "t1");
+
+    expect(credited.tasks[0]).toMatchObject({ done: true, completedPomodoros: 1 });
+    expect(credited.activeId).toBeNull();
+  });
+
+  it("prefers the active task over the one worked on earlier", () => {
+    let state = renameActive(INITIAL_TASKS, "fix login bug", "t1", TODAY);
+    state = setActive(addTask(state, "review PR", 0, "t2", TODAY), "t2");
+
+    expect(attributePomodoro(state, "t1").tasks.map((task) => task.completedPomodoros)).toEqual([
+      0, 1,
+    ]);
+  });
 });
 
 describe("activeTaskText", () => {

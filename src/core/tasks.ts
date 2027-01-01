@@ -169,19 +169,24 @@ export function removeTask(state: TasksState, id: string): TasksState {
 }
 
 /**
- * A closed focus session's one job here: credit the task that was active
- * when it started. A no-op with nothing active, same as today recording to
- * no task at all.
+ * A closed focus session's one job here: credit the active task. With none
+ * active, `workedId` gets it instead -- the last task active during the
+ * session, which ticking it off before the bell would otherwise leave
+ * without the pomodoro that finished it. A no-op with neither.
  */
-export function attributePomodoro(state: TasksState): TasksState {
-  if (state.activeId === null) {
+export function attributePomodoro(
+  state: TasksState,
+  workedId: string | null = null,
+): TasksState {
+  const creditedId = state.activeId ?? workedId;
+  if (creditedId === null) {
     return state;
   }
 
   return {
     ...state,
     tasks: state.tasks.map((task) =>
-      task.id === state.activeId
+      task.id === creditedId
         ? { ...task, completedPomodoros: task.completedPomodoros + 1 }
         : task,
     ),

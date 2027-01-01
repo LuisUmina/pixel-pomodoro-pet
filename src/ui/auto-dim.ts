@@ -23,6 +23,7 @@ export class AutoDim {
   #timer: ReturnType<typeof setTimeout> | null = null;
   #enabled = false;
   #dimmed = false;
+  #hovered = false;
   #lastWakeAt = 0;
 
   constructor(
@@ -31,14 +32,21 @@ export class AutoDim {
   ) {
     const wake = (): void => this.wake();
 
-    this.element.addEventListener("pointerenter", wake);
+    this.element.addEventListener("pointerenter", () => {
+      this.#hovered = true;
+      this.wake();
+    });
+    this.element.addEventListener("pointerleave", () => this.pointerLeft());
     this.element.addEventListener("pointermove", () => {
+      this.#hovered = true;
       if (shouldSkipPointerMoveWake(this.#dimmed, Date.now(), this.#lastWakeAt)) {
         return;
       }
       this.wake();
     });
     this.element.addEventListener("pointerdown", wake);
+    // Typing in a field is using the widget, wherever the pointer rests.
+    this.element.addEventListener("keydown", wake);
     window.addEventListener("focus", wake);
   }
 
@@ -53,7 +61,18 @@ export class AutoDim {
   }
 
   /**
-   * Brings the widget back to full opacity and restarts the countdown.
+   * Starts the countdown once the pointer is gone. Public because a widget
+   * that turns click-through or hides under the pointer may never hear it
+   * leave, and would otherwise count as hovered for good.
+   */
+  pointerLeft(): void {
+    this.#hovered = false;
+    this.wake();
+  }
+
+  /**
+   * Brings the widget back to full opacity and restarts the countdown, which
+   * only runs while the pointer is elsewhere.
    *
    * Public because the mascot speaking is exactly the moment you want to be
    * able to read it, dimmed or not.
@@ -66,7 +85,7 @@ export class AutoDim {
     }
     this.#clear();
 
-    if (this.#enabled) {
+    if (this.#enabled && !this.#hovered) {
       this.#timer = setTimeout(() => {
         this.#dimmed = true;
         this.element.classList.add("is-dimmed");
