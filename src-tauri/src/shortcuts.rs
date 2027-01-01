@@ -66,7 +66,11 @@ pub fn update_shortcuts<R: Runtime>(
 
         let shortcut = match Shortcut::from_str(shortcut_str) {
             Ok(sc) => sc,
-            Err(e) => return Err(format!("Atajo inválido '{shortcut_str}' para {action_key}: {e}")),
+            Err(e) => {
+                return Err(format!(
+                    "Atajo inválido '{shortcut_str}' para {action_key}: {e}"
+                ))
+            }
         };
 
         if !is_safe_global(&shortcut) {
@@ -76,7 +80,9 @@ pub fn update_shortcuts<R: Runtime>(
         }
 
         if parsed_bindings.insert(shortcut, action).is_some() {
-            return Err(format!("El atajo '{shortcut_str}' está asignado a múltiples acciones."));
+            return Err(format!(
+                "El atajo '{shortcut_str}' está asignado a múltiples acciones."
+            ));
         }
         parsed_entries.push((action_key.clone(), shortcut, action));
     }
@@ -115,7 +121,7 @@ pub fn update_shortcuts<R: Runtime>(
             Err(err) => {
                 // Rollback to previous valid shortcut set
                 let _ = manager.unregister_all();
-                for (old_shortcut, _) in &old_bindings {
+                for old_shortcut in old_bindings.keys() {
                     let _ = manager.register(*old_shortcut);
                 }
                 return Err(format!(
@@ -219,7 +225,9 @@ pub fn setup(app: &App) -> Result<(), Box<dyn std::error::Error>> {
         initial_configured.insert(action_key.to_string(), shortcut);
 
         if let Err(error) = manager.register(shortcut) {
-            eprintln!("could not bind a global shortcut '{shortcut_str}' for {action_key}: {error}");
+            eprintln!(
+                "could not bind a global shortcut '{shortcut_str}' for {action_key}: {error}"
+            );
         } else {
             initial_bindings.insert(shortcut, action);
         }
