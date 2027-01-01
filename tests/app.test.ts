@@ -195,6 +195,54 @@ describe("auto-fade", () => {
   });
 });
 
+describe("the language", () => {
+  const speak = (...tags: string[]): void =>
+    void vi.spyOn(navigator, "languages", "get").mockReturnValue(tags);
+
+  it("is the system's on a first run", async () => {
+    speak("es-PE", "en-US");
+    await boot();
+
+    expect(text("#toggle")).toBe("INICIAR");
+    expect(document.documentElement.lang).toBe("es");
+    expect(desktop.updateTray.mock.lastCall?.[0].quit.text).toBe("Salir");
+  });
+
+  it("is the one picked in settings from then on", async () => {
+    speak("es-PE");
+    await boot({ preferences: { language: "en" } });
+
+    expect(text("#toggle")).toBe("START");
+  });
+
+  it.each([
+    ["preferences without a language", { preferences: { dailyGoal: 6 } }],
+    ["nothing but tasks", { tasks: { tasks: [TASK] } }],
+  ])("does not change when an imported backup has %s", async (_, content) => {
+    speak("es-PE");
+    await boot();
+    openSettings();
+    desktop.importBackup.mockResolvedValue({ status: "read", content: JSON.stringify(content) });
+    confirm('[data-action="import-data"]');
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(text("#toggle")).toBe("INICIAR");
+    expect(text("#set-backup-status")).toBe("¡Datos importados correctamente!");
+  });
+
+  it("goes into the backup even before any setting was saved", async () => {
+    speak("es-PE");
+    await boot();
+    openSettings();
+    desktop.exportBackup.mockResolvedValue("saved");
+    click('[data-action="export-data"]');
+
+    expect(stored("preferences")).toBeNull();
+    const backup = JSON.parse(desktop.exportBackup.mock.lastCall?.[0] ?? "null");
+    expect(backup.preferences.language).toBe("es");
+  });
+});
+
 describe("quiet", () => {
   it("holds back every sound and notification until it runs out", async () => {
     await boot({ preferences: { ...SHORT, quietUntil: NOW + 30 * MINUTE } });

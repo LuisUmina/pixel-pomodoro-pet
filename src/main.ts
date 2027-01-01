@@ -45,7 +45,7 @@ import { storedShortcutsAfterRestore } from "./core/shortcut-register";
 import { DEFAULT_SHORTCUTS, type ShortcutMap } from "./core/shortcuts";
 import type { Phase, PomodoroEvent, PomodoroSettings, PomodoroState } from "./core/types";
 import { applyLanguage } from "./i18n/apply";
-import type { Language } from "./i18n/language";
+import { systemLanguage, type Language } from "./i18n/language";
 import { t } from "./i18n/strings";
 import { trayMenu } from "./i18n/tray-menu";
 import { catalogFor } from "./messages/catalog";
@@ -79,7 +79,11 @@ const CELEBRATION_MS = 3_200;
 const AMBIENT_CHECK_MS = 60_000;
 
 function main(): void {
-  let preferences = loadPreferences(browserStore, isoDay(new Date()));
+  let preferences = loadPreferences(
+    browserStore,
+    isoDay(new Date()),
+    systemLanguage(navigator.languages),
+  );
   // Relabels the static markup before the first paint -- `widget.render()`
   // would get there too on its own first call, but a language other than
   // the HTML's own English defaults should never be visible even for one
@@ -534,7 +538,7 @@ function main(): void {
   }
 
   async function exportData(): Promise<void> {
-    const jsonStr = exportBackupJson(browserStore, preferences.day);
+    const jsonStr = exportBackupJson(browserStore, preferences.day, preferences.language);
     const result = await desktop.exportBackup(jsonStr);
     if (result === "cancelled") {
       return;
@@ -572,7 +576,7 @@ function main(): void {
 
       history = loadHistory(browserStore);
       tasks = loadTasks(browserStore);
-      preferences = loadPreferences(browserStore, today);
+      preferences = loadPreferences(browserStore, today, preferences.language);
       savedPreferences = preferences;
       savedSignature = JSON.stringify(preferences);
       state = createInitialState(preferences.settings, {

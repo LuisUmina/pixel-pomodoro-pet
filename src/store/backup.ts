@@ -25,18 +25,23 @@ export interface RestoreResult {
   error?: string;
 }
 
-export function createBackup(store: JsonStore, today: string): BackupPayload {
+export function createBackup(
+  store: JsonStore,
+  today: string,
+  language?: Language,
+): BackupPayload {
   return {
     version: 1,
     exportedAt: new Date().toISOString(),
     history: loadHistory(store),
     tasks: loadTasks(store),
-    preferences: loadPreferences(store, today),
+    preferences: loadPreferences(store, today, language),
   };
 }
 
-export function exportBackupJson(store: JsonStore, today: string): string {
-  return JSON.stringify(createBackup(store, today), null, 2);
+/** `language` is the one on screen, for a profile that never saved its own. */
+export function exportBackupJson(store: JsonStore, today: string, language?: Language): string {
+  return JSON.stringify(createBackup(store, today, language), null, 2);
 }
 
 export function restoreBackupJson(
@@ -86,7 +91,7 @@ export function restoreBackupJson(
     saveTasks(store, loadTasks(tempStore));
   }
   if (rawPreferences !== undefined) {
-    savePreferences(store, loadPreferences(tempStore, today));
+    savePreferences(store, loadPreferences(tempStore, today, language));
   }
 
   return { success: true };
