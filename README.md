@@ -118,6 +118,11 @@ Para sacar una versión nueva, mira [docs/PUBLICAR.md](docs/PUBLICAR.md).
   arte nuevo para "cansado". Una racha de tres días o más y hay frases que lo
   notan. Y si desaparecés bastante más que una pausa para café, el saludo al
   volver ya no es el mismo.
+- **Puede reaccionar cuando escribes**, si lo activas en ajustes: se pone a
+  trabajar contigo aunque no haya sesión, y va más rápido si mantienes el
+  ritmo. Solo sabe *cuándo* hay actividad y si el mouse se movió, nunca qué
+  teclas presionas: para esto no escucha el teclado. Por eso la rueda del mouse
+  puede confundirla.
 - **Recordatorios anclados a la fase**: agua, vista (regla 20-20-20), postura,
   estiramiento y respiración. Lo que importa no es la lista sino *cuándo*
   caen: los de levantarse llegan en el descanso, cuando de verdad te podés

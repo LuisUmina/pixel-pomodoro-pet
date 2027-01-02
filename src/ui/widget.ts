@@ -50,6 +50,8 @@ export interface WidgetActions extends Omit<SettingsPanelActions, "changeScale">
 export interface WidgetModel extends SettingsModel {
   readonly state: PomodoroState;
   readonly petState: PetState;
+  /** How many times faster than usual the mascot moves. */
+  readonly petTempo: number;
   readonly ghost: boolean;
 }
 
@@ -338,6 +340,7 @@ export class Widget {
     this.#pet.setResolution(model.uiScale);
     this.#pet.setPalette(theme.sprite);
     this.#pet.setState(model.petState);
+    this.#pet.setTempo(model.petTempo);
 
     this.#grip.setScale(model.uiScale);
 

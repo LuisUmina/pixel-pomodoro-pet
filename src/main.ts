@@ -45,6 +45,7 @@ import {
 import { isNewer, parseVersion, updateCheckDue } from "./core/update-check";
 import { storedShortcutsAfterRestore } from "./core/shortcut-register";
 import { DEFAULT_SHORTCUTS, type ShortcutMap } from "./core/shortcuts";
+import { TYPING_TEMPO, type TypingPace } from "./core/typing";
 import type { Phase, PomodoroEvent, PomodoroSettings, PomodoroState } from "./core/types";
 import { applyLanguage } from "./i18n/apply";
 import { systemLanguage, type Language } from "./i18n/language";
@@ -130,6 +131,8 @@ function main(): void {
   // Not persisted, same as `dialogue`'s cooldown clock and `ghost` -- a
   // restart is a fair, simple place for the tiredness read to reset.
   let workStretch: WorkStretch | null = null;
+  let typingPace: TypingPace = "calm";
+  let watchingTyping = false;
   /** Last task active while the current focus session ran. */
   let sessionTaskId: string | null = null;
   let mood: Mood = computeMood({
@@ -763,11 +766,16 @@ function main(): void {
     if (celebrating) {
       return "celebrate";
     }
-    if (state.status === "paused") {
-      return "sleepy";
-    }
     if (state.status === "running") {
       return isBreak(state.phase) ? "rest" : "focus";
+    }
+    // With no session running it works along with whoever is typing. During a
+    // break it keeps resting: cheering on the typing would be the wrong nudge.
+    if (typingPace !== "calm") {
+      return "focus";
+    }
+    if (state.status === "paused") {
+      return "sleepy";
     }
 
     // A weary mascot borrows the sleepy state's animations rather than
@@ -901,13 +909,30 @@ function main(): void {
     desktop.updateTray(trayMenu(language, shortcuts));
   }
 
+  /**
+   * Starts and stops the shell's watcher with its switch. Hangs off `render()`
+   * for the same reason as the tray: a reset or an import can flip it too.
+   */
+  function syncTypingWatch(): void {
+    if (preferences.typingReaction === watchingTyping) {
+      return;
+    }
+
+    watchingTyping = preferences.typingReaction;
+    typingPace = "calm";
+    desktop.watchTyping(watchingTyping);
+  }
+
   function render(): void {
     syncTray();
+    syncTypingWatch();
+    const pet = petState();
     widget.render({
       ...preferences,
       state,
       theme,
-      petState: petState(),
+      petState: pet,
+      petTempo: pet === "focus" ? TYPING_TEMPO[typingPace] : 1,
       ghost,
       // A resize drag moves this long before it is worth storing.
       uiScale,
@@ -988,6 +1013,14 @@ function main(): void {
   desktop.on(SHELL_EVENTS.reset, () => dispatch({ type: "reset" }));
   desktop.on(SHELL_EVENTS.ghost, () => setGhost(!ghost));
   desktop.on(SHELL_EVENTS.mini, () => applyMiniMode(!preferences.miniMode));
+
+  desktop.onTyping((pace) => {
+    // One last report can still be on its way when the switch goes off.
+    if (watchingTyping) {
+      typingPace = pace;
+      render();
+    }
+  });
 
   // A widget with no chrome has nothing useful behind a right click.
   document.addEventListener("contextmenu", (event) => event.preventDefault());
