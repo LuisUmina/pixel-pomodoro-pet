@@ -59,6 +59,7 @@ import { SHELL_EVENTS } from "./platform/events";
 import { BASE_WIDGET_HEIGHT, BASE_WIDGET_WIDTH, clampUiScale } from "./scale";
 import type { PetState } from "./sprites/characters";
 import { applyThemeCss, getTheme, nextThemeId } from "./sprites/themes";
+import type { SwitchId } from "./switches";
 import { exportBackupJson, restoreBackupJson } from "./store/backup";
 import { loadHistory, saveHistory } from "./store/history";
 import { browserStore } from "./store/persistence";
@@ -189,16 +190,10 @@ function main(): void {
       render();
       syncMiniWindowSize();
     },
-    changeMiniMode: (enabled) => applyMiniMode(enabled),
+    changeSwitch: (id, enabled) => applySwitch(id, enabled),
     viewAutostart: () => desktop.autostart(),
     changeAutostart: (enabled) => desktop.setAutostart(enabled),
-    changeUpdateCheck: (enabled) => {
-      preferences = { ...preferences, updateCheck: enabled };
-      save();
-      render();
-    },
     openDownloads: () => desktop.openDownloads(),
-    changeTaskChecklist: (enabled) => applyTaskChecklist(enabled),
     changeDimOpacity: (value) => applyDimOpacity(value, true),
     changeDailyGoal: (value) => applyDailyGoal(value, true),
     addTask: (text, estimatePomodoros, section) =>
@@ -613,6 +608,22 @@ function main(): void {
     }
   }
 
+  function applySwitch(id: SwitchId, enabled: boolean): void {
+    // These two also change what the window has to make room for.
+    if (id === "miniMode") {
+      applyMiniMode(enabled);
+      return;
+    }
+    if (id === "taskChecklist") {
+      applyTaskChecklist(enabled);
+      return;
+    }
+
+    preferences = { ...preferences, [id]: enabled };
+    save();
+    render();
+  }
+
   function applySettings(settings: PomodoroSettings): void {
     preferences = { ...preferences, settings };
     state = withSettings(state, settings);
@@ -893,26 +904,15 @@ function main(): void {
   function render(): void {
     syncTray();
     widget.render({
+      ...preferences,
       state,
-      settings: preferences.settings,
       theme,
       petState: petState(),
-      soundEnabled: preferences.soundEnabled,
       ghost,
+      // A resize drag moves this long before it is worth storing.
       uiScale,
-      voice: preferences.voice,
-      reminders: preferences.reminders,
-      customReminders: preferences.customReminders,
-      shortcuts: preferences.shortcuts,
       quietMinutesLeft: quietMinutesLeft(preferences.quietUntil, Date.now()),
-      characterId: preferences.characterId,
-      miniMode: preferences.miniMode,
-      updateCheck: preferences.updateCheck,
       newVersion: newVersion(),
-      taskChecklist: preferences.taskChecklist,
-      dimOpacity: preferences.dimOpacity,
-      dailyGoal: preferences.dailyGoal,
-      language: preferences.language,
     });
   }
 

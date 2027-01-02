@@ -7,6 +7,7 @@ import { DEFAULT_DAILY_GOAL } from "../src/dailyGoal";
 import { DEFAULT_DIM_OPACITY } from "../src/dim";
 import { DEFAULT_CHARACTER_ID } from "../src/sprites/characters";
 import { getTheme } from "../src/sprites/themes";
+import { DEFAULT_SWITCHES, SWITCH_IDS } from "../src/switches";
 import type { SettingsModel } from "../src/ui/settings-panel";
 import {
   customRemindersSignature,
@@ -27,6 +28,7 @@ function reminder(overrides: Partial<CustomReminder> = {}): CustomReminder {
 
 function model(overrides: Partial<SettingsModel> = {}): SettingsModel {
   return {
+    ...DEFAULT_SWITCHES,
     settings: DEFAULT_SETTINGS,
     uiScale: 1,
     voice: "dev",
@@ -36,8 +38,6 @@ function model(overrides: Partial<SettingsModel> = {}): SettingsModel {
     shortcuts: DEFAULT_SHORTCUTS,
     quietMinutesLeft: 0,
     characterId: DEFAULT_CHARACTER_ID,
-    miniMode: false,
-    updateCheck: true,
     newVersion: null,
     dimOpacity: DEFAULT_DIM_OPACITY,
     dailyGoal: DEFAULT_DAILY_GOAL,
@@ -75,13 +75,15 @@ describe("sameSettingsModel", () => {
     ["shortcuts", { shortcuts: { ...DEFAULT_SHORTCUTS, hide: "Ctrl+Alt+X" } }],
     ["quietMinutesLeft", { quietMinutesLeft: 30 }],
     ["characterId", { characterId: "ninja" }],
-    ["updateCheck", { updateCheck: false }],
     ["newVersion", { newVersion: "9.9.9" }],
-    ["miniMode", { miniMode: true }],
     ["dimOpacity", { dimOpacity: 0.65 }],
     ["dailyGoal", { dailyGoal: 6 }],
   ] as const)("returns false when %s changes", (_field, override) => {
     expect(sameSettingsModel(model(), model(override))).toBe(false);
+  });
+
+  it.each(SWITCH_IDS)("returns false when the %s switch flips", (id) => {
+    expect(sameSettingsModel(model(), model({ [id]: !DEFAULT_SWITCHES[id] }))).toBe(false);
   });
 });
 

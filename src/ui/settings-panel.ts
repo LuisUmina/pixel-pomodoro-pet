@@ -17,6 +17,7 @@ import { VOICES, type Voice } from "../messages/types";
 import { UI_SCALE_PRESETS, formatScale } from "../scale";
 import { CHARACTERS, getCharacter } from "../sprites/characters";
 import type { Theme } from "../sprites/themes";
+import { isSwitchId, sameSwitches, type SwitchId, type Switches } from "../switches";
 import {
   SHORTCUT_DEFINITIONS,
   findShortcutConflicts,
@@ -40,11 +41,10 @@ export interface SettingsPanelActions {
   /** Minutes of silence from now; 0 turns it back off. */
   changeQuiet(minutes: number): void;
   changeCharacter(id: string): void;
-  changeMiniMode(enabled: boolean): void;
+  changeSwitch(id: SwitchId, enabled: boolean): void;
   /** Asked of Windows each time the panel opens; it can change behind our back. */
   viewAutostart(): Promise<boolean>;
   changeAutostart(enabled: boolean): Promise<boolean>;
-  changeUpdateCheck(enabled: boolean): void;
   openDownloads(): void;
   /** Opacity while auto-faded; 0 turns auto-fade off. */
   changeDimOpacity(value: number): void;
@@ -56,7 +56,7 @@ export interface SettingsPanelActions {
   importData(): void;
 }
 
-export interface SettingsModel {
+export interface SettingsModel extends Switches {
   readonly settings: PomodoroSettings;
   readonly uiScale: number;
   readonly voice: Voice;
@@ -66,8 +66,6 @@ export interface SettingsModel {
   readonly shortcuts: ShortcutMap;
   readonly quietMinutesLeft: number;
   readonly characterId: string;
-  readonly miniMode: boolean;
-  readonly updateCheck: boolean;
   /** A newer version than the one running; null when there is none to offer. */
   readonly newVersion: string | null;
   readonly dimOpacity: number;
@@ -128,10 +126,9 @@ export class SettingsPanel {
   readonly #rounds: HTMLInputElement;
   readonly #autoBreaks: HTMLInputElement;
   readonly #autoFocus: HTMLInputElement;
-  readonly #mini: HTMLInputElement;
+  readonly #switches: ReadonlyMap<SwitchId, HTMLInputElement>;
   readonly #autostart: HTMLInputElement;
   readonly #autostartError: HTMLElement;
-  readonly #updateCheck: HTMLInputElement;
   readonly #update: HTMLElement;
   readonly #updateText: HTMLElement;
   readonly #sizes: HTMLElement;
@@ -177,10 +174,9 @@ export class SettingsPanel {
     this.#rounds = element<HTMLInputElement>("set-rounds");
     this.#autoBreaks = element<HTMLInputElement>("set-auto-breaks");
     this.#autoFocus = element<HTMLInputElement>("set-auto-focus");
-    this.#mini = element<HTMLInputElement>("set-mini");
+    this.#switches = switchInputs(this.#root);
     this.#autostart = element<HTMLInputElement>("set-autostart");
     this.#autostartError = element("set-autostart-error");
-    this.#updateCheck = element<HTMLInputElement>("set-update-check");
     this.#update = element("set-update");
     this.#updateText = element("set-update-text");
     element("set-app-version").textContent = `v${version}`;
@@ -216,13 +212,10 @@ export class SettingsPanel {
       toggle.addEventListener("change", () => this.#emit());
     }
 
-    this.#mini.addEventListener("change", () =>
-      this.actions.changeMiniMode(this.#mini.checked),
-    );
+    for (const [id, input] of this.#switches) {
+      input.addEventListener("change", () => this.actions.changeSwitch(id, input.checked));
+    }
     this.#autostart.addEventListener("change", () => void this.#changeAutostart());
-    this.#updateCheck.addEventListener("change", () =>
-      this.actions.changeUpdateCheck(this.#updateCheck.checked),
-    );
     element("set-update-open").addEventListener("click", () => this.actions.openDownloads());
 
     const exportBtn = this.#root.querySelector<HTMLButtonElement>('[data-action="export-data"]');
@@ -407,8 +400,9 @@ export class SettingsPanel {
       button.setAttribute("aria-pressed", String(preset === model.dailyGoal));
     }
 
-    this.#mini.checked = model.miniMode;
-    this.#updateCheck.checked = model.updateCheck;
+    for (const [id, input] of this.#switches) {
+      input.checked = model[id];
+    }
     this.#update.hidden = model.newVersion === null;
     this.#updateText.textContent = t("update.available", this.#language).replace(
       "{version}",
@@ -763,6 +757,21 @@ export class SettingsPanel {
   }
 }
 
+/** The panel's checkboxes that are nothing more than a switch in the table. */
+function switchInputs(root: HTMLElement): ReadonlyMap<SwitchId, HTMLInputElement> {
+  const inputs = new Map<SwitchId, HTMLInputElement>();
+
+  for (const input of root.querySelectorAll<HTMLInputElement>("[data-switch]")) {
+    const id = input.dataset["switch"];
+    if (!isSwitchId(id)) {
+      throw new Error(`Unknown switch in the settings panel: ${id}`);
+    }
+    inputs.set(id, input);
+  }
+
+  return inputs;
+}
+
 /** Packs anchored to both breaks read as one word, not two. */
 function phaseWord(phases: readonly Phase[], language: Language): string {
   const words = phases.map((phase) => t(PHASE_WORD_KEYS[phase], language));
@@ -837,6 +846,7 @@ export function shouldSkipCustomReminderRender(
 
 export function sameSettingsModel(a: SettingsModel, b: SettingsModel): boolean {
   return (
+    sameSwitches(a, b) &&
     samePomodoroSettings(a.settings, b.settings) &&
     a.uiScale === b.uiScale &&
     a.voice === b.voice &&
@@ -846,8 +856,6 @@ export function sameSettingsModel(a: SettingsModel, b: SettingsModel): boolean {
     sameShortcuts(a.shortcuts, b.shortcuts) &&
     a.quietMinutesLeft === b.quietMinutesLeft &&
     a.characterId === b.characterId &&
-    a.miniMode === b.miniMode &&
-    a.updateCheck === b.updateCheck &&
     a.newVersion === b.newVersion &&
     a.dimOpacity === b.dimOpacity &&
     a.dailyGoal === b.dailyGoal &&
