@@ -40,6 +40,10 @@ body {
 
 body {
   display: grid;
+  /* Exactly the window, never the content. At the smallest sizes the mascot is
+     a little taller than its stage, and a row that grew to fit it pushed the
+     bottom of the card, grip included, out of the window. */
+  grid-template-rows: 100%;
   place-items: center;
 }
 
@@ -485,10 +489,13 @@ body {
   color: var(--text);
 }
 
-/* Stair-stepped corner handle: a frameless window has no OS resize border. */
+/* Stair-stepped corner handle, and the only way to drag the widget to a new
+   size. The window turns the OS borders off: they cut the card instead of
+   scaling it, and sat right where people reach for this. */
 .grip {
-  width: 8px;
-  height: 8px;
+  position: relative;
+  width: 10px;
+  height: 10px;
   cursor: nwse-resize;
   background-image: linear-gradient(
     135deg,
@@ -500,6 +507,13 @@ body {
     var(--text-dim) 75% 87%,
     transparent 87%
   );
+}
+
+/* Takes the grab from the drawing out to the very corner of the widget. */
+.grip::after {
+  content: "";
+  position: absolute;
+  inset: -6px -13px -9px -6px;
 }
 
 .grip:hover {
