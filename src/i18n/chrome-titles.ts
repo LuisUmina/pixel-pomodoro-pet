@@ -38,6 +38,11 @@ export function shortcutChromeTitle(
   );
 }
 
+/** What the skip button says once it ends a Flow session instead. */
+export function finishChromeTitle(language: Language, shortcuts: ShortcutMap): string {
+  return t("controls.finishHint", language).replace(DEFAULT_SHORTCUTS.skip, shortcuts.skip);
+}
+
 export function petHintTitle(id: string, language: Language, fallback: string): string {
   const key = PET_HINT_KEYS[id];
   return key ? t(key, language) : fallback;

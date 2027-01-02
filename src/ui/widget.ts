@@ -1,10 +1,10 @@
 import { formatClock, phaseLabel } from "../core/format";
-import { progress } from "../core/pomodoro";
+import { canFinish, clockMs, isOpenEnded, progress } from "../core/pomodoro";
 import { formatQuiet } from "../core/quiet";
 import type { PomodoroState, TimerStatus } from "../core/types";
 import { getCharacter, type PetState } from "../sprites/characters";
 import type { Theme } from "../sprites/themes";
-import { shortcutChromeTitle } from "../i18n/chrome-titles";
+import { finishChromeTitle, shortcutChromeTitle } from "../i18n/chrome-titles";
 import { DEFAULT_LANGUAGE, type Language } from "../i18n/language";
 import { t, type UiStringKey } from "../i18n/strings";
 import { applyLanguage } from "../i18n/apply";
@@ -246,13 +246,16 @@ export class Widget {
       this.#shortcutsSignature = "";
     }
 
-    const shortcutsSignature = `${model.language}:${JSON.stringify(model.shortcuts)}`;
+    const finishing = canFinish(state);
+    const shortcutsSignature = `${model.language}:${finishing}:${JSON.stringify(model.shortcuts)}`;
     if (shortcutsSignature !== this.#shortcutsSignature) {
       this.#shortcutsSignature = shortcutsSignature;
       this.#ghostButton.title = shortcutChromeTitle("ghost", model.language, model.shortcuts);
       this.#miniButton.title = shortcutChromeTitle("mini", model.language, model.shortcuts);
       this.#hideButton.title = shortcutChromeTitle("hide", model.language, model.shortcuts);
-      this.#skipButton.title = shortcutChromeTitle("skip", model.language, model.shortcuts);
+      this.#skipButton.title = finishing
+        ? finishChromeTitle(model.language, model.shortcuts)
+        : shortcutChromeTitle("skip", model.language, model.shortcuts);
       this.#resetButton.title = shortcutChromeTitle("reset", model.language, model.shortcuts);
     }
 
@@ -274,10 +277,12 @@ export class Widget {
     }
 
     this.#clock.setResolution(model.uiScale);
-    this.#clock.render(formatClock(state.remainingMs), accent);
+    this.#clock.render(formatClock(clockMs(state)), accent);
 
     if (chrome.phaseLabel) {
-      this.#phase.textContent = `${phaseLabel(state.phase, model.language)} · ${state.round}/${settings.roundsPerCycle}`;
+      this.#phase.textContent = isOpenEnded(state)
+        ? t("phase.flow", model.language)
+        : `${phaseLabel(state.phase, model.language)} · ${state.round}/${settings.roundsPerCycle}`;
     }
 
     const progressWidth = `${(progress(state) * 100).toFixed(1)}%`;
@@ -287,6 +292,13 @@ export class Widget {
 
     if (chrome.toggle) {
       this.#toggle.textContent = t(TOGGLE_LABEL_KEYS[state.status], model.language);
+    }
+
+    if (chrome.skip) {
+      this.#skipButton.textContent = t(
+        finishing ? "controls.finish" : "controls.skip",
+        model.language,
+      );
     }
 
     // Writing unconditionally would fight the caret while the user types.

@@ -18,6 +18,7 @@ describe("switches", () => {
   it("ships with the values people already have", () => {
     expect(DEFAULT_SWITCHES).toEqual({
       soundEnabled: true,
+      flowMode: false,
       miniMode: false,
       taskChecklist: false,
       typingReaction: false,
@@ -38,6 +39,7 @@ describe("switches", () => {
   it("restores what the panel resets and leaves the rest to the user", () => {
     expect(restoreSwitches(FLIPPED)).toEqual({
       ...FLIPPED,
+      flowMode: false,
       taskChecklist: false,
       typingReaction: false,
     });

@@ -3,6 +3,7 @@ import type {
   PomodoroEvent,
   PomodoroSettings,
   PomodoroState,
+  TimerSettings,
   Transition,
 } from "./types";
 
@@ -32,8 +33,41 @@ export function isBreak(phase: Phase): boolean {
   return phase !== "focus";
 }
 
+/** A Flow session shorter than this is a false start, not a session. */
+export const MIN_FLOW_MS = 5 * MS_PER_MINUTE;
+
+/** Past this the break stops growing: it is a rest, not the end of the day. */
+export const MAX_FLOW_BREAK_MINUTES = 30;
+
+/** Whether the phase counts up, with no end of its own. */
+export function isOpenEnded(state: Pick<PomodoroState, "phase" | "flow">): boolean {
+  return state.flow && !isBreak(state.phase);
+}
+
+/** Whether moving on now finishes a Flow session instead of skipping it. */
+export function canFinish(
+  state: Pick<PomodoroState, "phase" | "flow" | "elapsedMs">,
+): boolean {
+  return isOpenEnded(state) && state.elapsedMs >= MIN_FLOW_MS;
+}
+
+/** What the clock shows: time spent in an open-ended phase, time left in any other. */
+export function clockMs(state: PomodoroState): number {
+  // The clock rounds up, which would put a count-up a second ahead.
+  return isOpenEnded(state) ? Math.floor(state.elapsedMs / 1_000) * 1_000 : state.remainingMs;
+}
+
+/**
+ * The break a Flow session earns, in the proportion the user's own durations
+ * already set: 5 minutes for every 25, as shipped.
+ */
+export function flowBreakMs(focusedMs: number, settings: PomodoroSettings): number {
+  const earned = (focusedMs * settings.shortBreakMinutes) / settings.focusMinutes / MS_PER_MINUTE;
+  return Math.min(MAX_FLOW_BREAK_MINUTES, Math.max(1, Math.round(earned))) * MS_PER_MINUTE;
+}
+
 export function createInitialState(
-  settings: PomodoroSettings,
+  settings: TimerSettings,
   overrides: Partial<PomodoroState> = {},
 ): PomodoroState {
   const totalMs = phaseDurationMs("focus", settings);
@@ -43,6 +77,8 @@ export function createInitialState(
     status: "idle",
     remainingMs: totalMs,
     totalMs,
+    elapsedMs: 0,
+    flow: settings.flow ?? false,
     round: 0,
     completedToday: 0,
     task: "",
@@ -57,18 +93,28 @@ export function createInitialState(
  * the time it has left — shortening the focus duration mid-session should not
  * retroactively decide you are done — except that it can never exceed the new
  * total, which would leave the progress bar reading backwards.
+ *
+ * Switching Flow on takes effect at once, time already spent included: wanting
+ * not to be cut off is exactly when someone reaches for it. Switching it off
+ * waits for a session under way to end, because a countdown that should have
+ * rung long ago has no sensible time left to show.
  */
-export function withSettings(
-  state: PomodoroState,
-  settings: PomodoroSettings,
-): PomodoroState {
+export function withSettings(state: PomodoroState, settings: TimerSettings): PomodoroState {
+  if (state.flow && isBreak(state.phase)) {
+    return state;
+  }
+
   const totalMs = phaseDurationMs(state.phase, settings);
-  if (totalMs === state.totalMs) {
+  const flow =
+    !isBreak(state.phase) &&
+    ((settings.flow ?? false) || (state.flow && state.status !== "idle"));
+  if (totalMs === state.totalMs && flow === state.flow) {
     return state;
   }
 
   return {
     ...state,
+    flow,
     totalMs,
     remainingMs:
       state.status === "idle" ? totalMs : Math.min(state.remainingMs, totalMs),
@@ -94,13 +140,17 @@ export function tickEvent(state: PomodoroState, elapsedMs: number): PomodoroEven
     : { type: "tick", elapsedMs };
 }
 
-/** Fraction of the current phase already spent, clamped to 0..1. */
+/**
+ * Fraction of the current phase already spent, clamped to 0..1. An open-ended
+ * one fills up over a usual focus session and stays full from there on.
+ */
 export function progress(state: PomodoroState): number {
   if (state.totalMs <= 0) {
     return 0;
   }
 
-  const elapsed = (state.totalMs - state.remainingMs) / state.totalMs;
+  const spentMs = isOpenEnded(state) ? state.elapsedMs : state.totalMs - state.remainingMs;
+  const elapsed = spentMs / state.totalMs;
   return Math.min(1, Math.max(0, elapsed));
 }
 
@@ -111,7 +161,7 @@ export function progress(state: PomodoroState): number {
 export function reduce(
   state: PomodoroState,
   event: PomodoroEvent,
-  settings: PomodoroSettings,
+  settings: TimerSettings,
 ): Transition {
   switch (event.type) {
     case "start":
@@ -124,22 +174,39 @@ export function reduce(
       return reduce(state, { type: state.status === "running" ? "pause" : "start" }, settings);
 
     case "reset": {
-      const totalMs = phaseDurationMs(state.phase, settings);
-      return { state: { ...state, status: "idle", remainingMs: totalMs, totalMs } };
+      const resting = isBreak(state.phase);
+      const totalMs =
+        resting && state.flow ? state.totalMs : phaseDurationMs(state.phase, settings);
+      return {
+        state: {
+          ...state,
+          status: "idle",
+          remainingMs: totalMs,
+          totalMs,
+          elapsedMs: 0,
+          flow: resting ? state.flow : (settings.flow ?? false),
+        },
+      };
     }
 
     case "skip":
-      return advance(state, settings, false);
+      return advance(state, settings, canFinish(state));
 
     case "tick": {
       if (state.status !== "running") {
         return { state };
       }
 
+      const elapsedMs = state.elapsedMs + event.elapsedMs;
+      if (isOpenEnded(state)) {
+        return { state: { ...state, elapsedMs } };
+      }
+
       const remainingMs = state.remainingMs - event.elapsedMs;
       return remainingMs > 0
-        ? { state: { ...state, remainingMs } }
-        : advance(state, settings, true);
+        ? { state: { ...state, remainingMs, elapsedMs } }
+        : // The last tick overshoots the end; that bit was not focus time.
+          advance({ ...state, elapsedMs: state.elapsedMs + state.remainingMs }, settings, true);
     }
 
     case "setTask":
@@ -149,20 +216,23 @@ export function reduce(
 
 /**
  * Moves to the next phase. `earned` is false when the user skipped, which
- * keeps the round counter — and therefore the long break — honest.
+ * keeps the round counter — and therefore the long break — honest. A Flow
+ * session leaves that counter alone: its break already matches its length.
  */
 function advance(
   state: PomodoroState,
-  settings: PomodoroSettings,
+  settings: TimerSettings,
   earned: boolean,
 ): Transition {
   const finished = state.phase;
   const credited = earned && finished === "focus";
 
-  let round = credited ? state.round + 1 : state.round;
+  const flowed = credited && state.flow;
+
+  let round = credited && !flowed ? state.round + 1 : state.round;
   const next: Phase =
     finished === "focus"
-      ? round > 0 && round % settings.roundsPerCycle === 0
+      ? !flowed && round > 0 && round % settings.roundsPerCycle === 0
         ? "longBreak"
         : "shortBreak"
       : "focus";
@@ -172,7 +242,9 @@ function advance(
     round = 0;
   }
 
-  const totalMs = phaseDurationMs(next, settings);
+  const totalMs = flowed
+    ? flowBreakMs(state.elapsedMs, settings)
+    : phaseDurationMs(next, settings);
   const autoStart =
     earned && (next === "focus" ? settings.autoStartFocus : settings.autoStartBreaks);
 
@@ -183,9 +255,12 @@ function advance(
       status: autoStart ? "running" : "idle",
       remainingMs: totalMs,
       totalMs,
+      elapsedMs: 0,
+      flow: next === "focus" ? (settings.flow ?? false) : flowed,
       round,
       completedToday: credited ? state.completedToday + 1 : state.completedToday,
     },
     ...(earned ? { completed: finished } : {}),
+    ...(credited ? { focusedMs: state.elapsedMs } : {}),
   };
 }

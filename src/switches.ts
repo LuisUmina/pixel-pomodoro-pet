@@ -21,6 +21,8 @@ interface SwitchDefinition {
 
 const SWITCHES = {
   soundEnabled: { initial: true, restored: false },
+  /** Focus counts up until the user ends it, instead of down to a bell. */
+  flowMode: { initial: false, restored: true },
   /** Frame shrunk to just the mascot and the clock. */
   miniMode: { initial: false, restored: false },
   /** Floating checklist under the mascot, only shown while `miniMode` is on. */

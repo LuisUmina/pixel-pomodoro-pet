@@ -1,3 +1,4 @@
+import { canFinish, isOpenEnded } from "../core/pomodoro";
 import type { Phase, TimerStatus } from "../core/types";
 import type { Language } from "../i18n/language";
 
@@ -9,6 +10,10 @@ import type { Language } from "../i18n/language";
 export interface WidgetChromeFields {
   readonly phase: Phase;
   readonly status: TimerStatus;
+  /** The phase counts up, and has no place in the cycle of rounds. */
+  readonly openEnded: boolean;
+  /** Moving on would finish the session rather than skip it. */
+  readonly canFinish: boolean;
   readonly round: number;
   readonly roundsPerCycle: number;
   readonly completedToday: number;
@@ -26,6 +31,8 @@ export function widgetChromeFields(model: {
   readonly state: {
     readonly phase: Phase;
     readonly status: TimerStatus;
+    readonly elapsedMs: number;
+    readonly flow: boolean;
     readonly round: number;
     readonly completedToday: number;
   };
@@ -42,6 +49,8 @@ export function widgetChromeFields(model: {
   return {
     phase: model.state.phase,
     status: model.state.status,
+    openEnded: isOpenEnded(model.state),
+    canFinish: canFinish(model.state),
     round: model.state.round,
     roundsPerCycle: model.settings.roundsPerCycle,
     completedToday: model.state.completedToday,
@@ -62,6 +71,7 @@ export interface WidgetChromeWrites {
   readonly path: boolean;
   readonly phaseLabel: boolean;
   readonly toggle: boolean;
+  readonly skip: boolean;
   readonly tally: boolean;
   readonly sound: boolean;
   readonly ghost: boolean;
@@ -81,6 +91,7 @@ export function widgetChromeWrites(
       path: true,
       phaseLabel: true,
       toggle: true,
+      skip: true,
       tally: true,
       sound: true,
       ghost: true,
@@ -102,10 +113,12 @@ export function widgetChromeWrites(
       language,
     phaseLabel:
       prev.phase !== next.phase ||
+      prev.openEnded !== next.openEnded ||
       prev.round !== next.round ||
       prev.roundsPerCycle !== next.roundsPerCycle ||
       language,
     toggle: prev.status !== next.status || language,
+    skip: prev.canFinish !== next.canFinish || language,
     tally:
       prev.completedToday !== next.completedToday ||
       prev.dailyGoal !== next.dailyGoal ||

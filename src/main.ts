@@ -11,9 +11,16 @@ import {
 } from "./core/dialogue";
 import { completionNotice, formatClock, isoDay } from "./core/format";
 import { miniDispatchNeedsResize, shouldSkipMiniResize } from "./core/mini-footprint";
-import { currentStreak, heatmap, recordSession } from "./core/history";
+import { RETENTION_DAYS, currentStreak, heatmap, recordSession } from "./core/history";
 import { computeMood, noteWork, stretchMs, type WorkStretch } from "./core/mood";
-import { createInitialState, isBreak, reduce, tickEvent, withSettings } from "./core/pomodoro";
+import {
+  clockMs,
+  createInitialState,
+  isBreak,
+  reduce,
+  tickEvent,
+  withSettings,
+} from "./core/pomodoro";
 import { isQuiet, quietMinutesLeft, quietUntilFrom } from "./core/quiet";
 import { withCompletedToday, preferencesUnchanged } from "./core/persist-skip";
 import {
@@ -46,7 +53,7 @@ import { isNewer, parseVersion, updateCheckDue } from "./core/update-check";
 import { storedShortcutsAfterRestore } from "./core/shortcut-register";
 import { DEFAULT_SHORTCUTS, type ShortcutMap } from "./core/shortcuts";
 import { TYPING_TEMPO, type TypingPace } from "./core/typing";
-import type { Phase, PomodoroEvent, PomodoroSettings, PomodoroState } from "./core/types";
+import type { Phase, PomodoroEvent, PomodoroSettings, PomodoroState, TimerSettings } from "./core/types";
 import { applyLanguage } from "./i18n/apply";
 import { systemLanguage, type Language } from "./i18n/language";
 import { t } from "./i18n/strings";
@@ -110,7 +117,7 @@ function main(): void {
   }
 
   let state: PomodoroState = {
-    ...restoreSession(loadSession(browserStore), preferences.settings, Date.now()),
+    ...restoreSession(loadSession(browserStore), timerSettings(), Date.now()),
     task: activeTaskText(tasks),
     completedToday: preferences.completedToday,
   };
@@ -216,6 +223,10 @@ function main(): void {
   const ticker = new Ticker((elapsedMs) => dispatch(tickEvent(state, elapsedMs)));
   const autoDim = new AutoDim(widget.frame);
 
+  function timerSettings(): TimerSettings {
+    return { ...preferences.settings, flow: preferences.flowMode };
+  }
+
   function dispatch(event: PomodoroEvent): void {
     if (rollOverDay()) {
       // completedToday just reset to 0; a mood computed off yesterday's
@@ -227,8 +238,8 @@ function main(): void {
     const wasRunning = state.status === "running";
     // The phase the elapsed time belongs to, which a completing tick changes.
     const phaseBefore = state.phase;
-    const clockLengthBefore = formatClock(state.remainingMs).length;
-    const transition = reduce(state, event, preferences.settings);
+    const clockLengthBefore = formatClock(clockMs(state)).length;
+    const transition = reduce(state, event, timerSettings());
     state = transition.state;
 
     if (event.type === "tick" && wasRunning && phaseBefore === "focus") {
@@ -237,10 +248,14 @@ function main(): void {
 
     let spoke = true;
     if (transition.completed) {
-      announce(transition.completed);
+      announce(transition.completed, event.type === "skip");
 
       if (transition.completed === "focus") {
-        history = recordSession(history, isoDay(new Date()));
+        history = recordSession(
+          history,
+          isoDay(new Date()),
+          Math.round((transition.focusedMs ?? 0) / 60_000),
+        );
         saveHistory(browserStore, history);
         widget.refreshHistory();
 
@@ -291,7 +306,7 @@ function main(): void {
       miniDispatchNeedsResize(
         transition.completed,
         clockLengthBefore,
-        formatClock(state.remainingMs).length,
+        formatClock(clockMs(state)).length,
       )
     ) {
       syncMiniWindowSize();
@@ -305,10 +320,11 @@ function main(): void {
     }
   }
 
-  function announce(phase: Phase): void {
+  function announce(phase: Phase, byHand: boolean): void {
     // Quiet is for calls and screen shares, where a system notification is as
-    // unwelcome as a sound. The celebration below still marks the moment.
-    if (!isQuiet(preferences.quietUntil, Date.now())) {
+    // unwelcome as a sound. The celebration below still marks the moment. And
+    // whoever just ended a Flow session needs no notification to find out.
+    if (!byHand && !isQuiet(preferences.quietUntil, Date.now())) {
       const notice = completionNotice(phase, preferences.language);
       desktop.notify(notice.title, notice.body);
     }
@@ -509,7 +525,7 @@ function main(): void {
 
     preferences = restorePanelDefaults(preferences, shipped);
 
-    state = withSettings(state, shipped.settings);
+    state = withSettings(state, timerSettings());
     reminders = INITIAL_REMINDERS;
     applyScale(shipped.uiScale, true);
     applyMiniMode(shipped.miniMode);
@@ -590,7 +606,7 @@ function main(): void {
       preferences = loadPreferences(browserStore, today, preferences.language);
       savedPreferences = preferences;
       savedSignature = JSON.stringify(preferences);
-      state = createInitialState(preferences.settings, {
+      state = createInitialState(timerSettings(), {
         task: activeTaskText(tasks),
         completedToday: preferences.completedToday,
       });
@@ -623,13 +639,14 @@ function main(): void {
     }
 
     preferences = { ...preferences, [id]: enabled };
+    state = withSettings(state, timerSettings());
     save();
     render();
   }
 
   function applySettings(settings: PomodoroSettings): void {
     preferences = { ...preferences, settings };
-    state = withSettings(state, settings);
+    state = withSettings(state, timerSettings());
     save();
     render();
     syncMiniWindowSize();
@@ -857,8 +874,9 @@ function main(): void {
       bestStreak: history.bestStreak,
       totalSessions: history.totalSessions,
       bestDayCount: history.bestDayCount,
+      todayMinutes: history.minutes[today] ?? 0,
       bestWeekCount: history.bestWeekCount,
-      cells: heatmap(history.days, today),
+      cells: heatmap(history.days, today, RETENTION_DAYS, history.minutes),
     };
   }
 

@@ -5,7 +5,7 @@
 
 import { LONG_AWAY_MS } from "./dialogue";
 import { createInitialState, isBreak, phaseDurationMs } from "./pomodoro";
-import type { Phase, PomodoroSettings, PomodoroState, TimerStatus } from "./types";
+import type { Phase, PomodoroState, TimerSettings, TimerStatus } from "./types";
 
 /** How stale a running timer's snapshot may get; the most a crash can cost. */
 export const SESSION_SAVE_INTERVAL_MS = 5_000;
@@ -17,6 +17,10 @@ export interface SessionSnapshot {
   readonly round: number;
   /** Epoch millis the snapshot was taken at. */
   readonly savedAt: number;
+  // Missing from snapshots taken before Flow existed.
+  readonly totalMs?: number | undefined;
+  readonly elapsedMs?: number | undefined;
+  readonly flow?: boolean | undefined;
 }
 
 export function snapshotSession(state: PomodoroState, now: number): SessionSnapshot {
@@ -26,6 +30,9 @@ export function snapshotSession(state: PomodoroState, now: number): SessionSnaps
     remainingMs: state.remainingMs,
     round: state.round,
     savedAt: now,
+    totalMs: state.totalMs,
+    elapsedMs: state.elapsedMs,
+    flow: state.flow,
   };
 }
 
@@ -40,6 +47,7 @@ export function shouldSaveSession(
     last.phase !== state.phase ||
     last.status !== state.status ||
     last.round !== state.round ||
+    last.flow !== state.flow ||
     Math.abs(now - last.savedAt) >= SESSION_SAVE_INTERVAL_MS
   );
 }
@@ -57,7 +65,7 @@ export function shouldSaveSession(
  */
 export function restoreSession(
   snapshot: SessionSnapshot | null,
-  settings: PomodoroSettings,
+  settings: TimerSettings,
   now: number,
 ): PomodoroState {
   const fresh = createInitialState(settings);
@@ -72,17 +80,37 @@ export function restoreSession(
   }
 
   const { phase, status, round } = snapshot;
-  const totalMs = phaseDurationMs(phase, settings);
+  const resting = isBreak(phase);
+  const flow = snapshot.flow ?? false;
+  // A break earned in Flow has a length of its own, unlike any setting.
+  const totalMs =
+    (resting && flow ? snapshot.totalMs : undefined) ?? phaseDurationMs(phase, settings);
   if (status === "idle") {
-    return { ...fresh, phase, totalMs, remainingMs: totalMs, round };
+    return {
+      ...fresh,
+      phase,
+      totalMs,
+      remainingMs: totalMs,
+      round,
+      flow: resting ? flow : fresh.flow,
+    };
   }
 
-  const elapsed = isBreak(phase) && status === "running" ? away : 0;
+  const elapsed = resting && status === "running" ? away : 0;
   const remainingMs = Math.min(snapshot.remainingMs, totalMs) - elapsed;
   if (remainingMs <= 0) {
     // Only a break can get here. A long one closes the cycle, as in `reduce`.
     return { ...fresh, round: phase === "longBreak" ? 0 : round };
   }
 
-  return { ...fresh, phase, status: "paused", totalMs, remainingMs, round };
+  return {
+    ...fresh,
+    phase,
+    status: "paused",
+    totalMs,
+    remainingMs,
+    elapsedMs: snapshot.elapsedMs ?? totalMs - remainingMs,
+    flow,
+    round,
+  };
 }

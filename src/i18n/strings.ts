@@ -48,6 +48,11 @@ export const UI_STRINGS = {
   "controls.resume": { en: "RESUME", es: "REANUDAR" },
   "controls.skip": { en: "SKIP", es: "SALTAR" },
   "controls.skipHint": { en: "Skip (Ctrl+Alt+N)", es: "Saltar (Ctrl+Alt+N)" },
+  "controls.finish": { en: "FINISH", es: "TERMINAR" },
+  "controls.finishHint": {
+    en: "Finish and log the session (Ctrl+Alt+N)",
+    es: "Terminar y guardar la sesión (Ctrl+Alt+N)",
+  },
   "controls.reset": { en: "RESET", es: "REINICIAR" },
   "controls.resetHint": { en: "Reset (Ctrl+Alt+R)", es: "Reiniciar (Ctrl+Alt+R)" },
 
@@ -63,6 +68,11 @@ export const UI_STRINGS = {
   "settings.roundsUnit": { en: "/cycle", es: "/ciclo" },
   "settings.autoBreaks": { en: "auto-start breaks", es: "iniciar descansos solo" },
   "settings.autoFocus": { en: "auto-start focus", es: "iniciar focus solo" },
+  "settings.flow": { en: "flow mode", es: "modo flow" },
+  "settings.flowHint": {
+    en: "Focus counts up, and ends when you press FINISH. Longer sessions earn longer breaks.",
+    es: "El focus cuenta hacia arriba y termina cuando pulsas TERMINAR. Más rato, más descanso.",
+  },
   "settings.miniMode": { en: "mini mode", es: "modo mascota" },
   "settings.miniModeHint": {
     en: "Shrink the frame down to just the mascot and the clock",
@@ -231,6 +241,7 @@ export const UI_STRINGS = {
   "shortcuts.mini": { en: "Mascot mode", es: "Modo mascota" },
   "shortcuts.hide": { en: "Hide / show", es: "Ocultar / mostrar" },
 
+  "phase.flow": { en: "flow", es: "flow" },
   "phase.focus": { en: "focus", es: "focus" },
   "phase.breaks": { en: "breaks", es: "descansos" },
 
@@ -253,6 +264,7 @@ export const UI_STRINGS = {
   "history.bestWeekHint": { en: "Best 7-day total ever", es: "El mejor total de 7 días" },
   "history.lastYear": { en: "last year", es: "último año" },
   "history.bestDay": { en: "Best day", es: "Mejor día" },
+  "history.today": { en: "Today", es: "Hoy" },
   "history.noSessions": { en: "No sessions logged yet.", es: "Todavía no hay sesiones." },
   "history.session": { en: "session", es: "sesión" },
   "history.sessions": { en: "sessions", es: "sesiones" },

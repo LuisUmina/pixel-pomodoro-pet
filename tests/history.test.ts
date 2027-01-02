@@ -322,3 +322,41 @@ describe("store/history", () => {
     expect(loaded.bestStreak).toBe(0);
   });
 });
+
+describe("minutes", () => {
+  it("adds up what the day's sessions lasted, counting each as one", () => {
+    const state = recordSession(recordSession(INITIAL_HISTORY, MON1, 90), MON1, 25);
+
+    expect(state.days).toEqual({ [MON1]: 2 });
+    expect(state.minutes).toEqual({ [MON1]: 115 });
+  });
+
+  it("carries on from a log that never had them", () => {
+    const store = memoryStore();
+    const { minutes: _, ...old } = recordSession(INITIAL_HISTORY, MON1);
+    store.set("pixel-pomodoro-pet:history", old);
+    const loaded = loadHistory(store);
+
+    expect(loaded.minutes).toEqual({});
+    expect(loaded.totalSessions).toBe(1);
+    expect(recordSession(loaded, TUE1, 50).minutes).toEqual({ [TUE1]: 50 });
+  });
+
+  it("drops stored ones that are malformed or belong to no session", () => {
+    const store = memoryStore();
+    const state = recordSession(INITIAL_HISTORY, MON1, 30);
+    store.set("pixel-pomodoro-pet:history", {
+      ...state,
+      minutes: { [MON1]: 30, [TUE1]: 40, nope: 5 },
+    });
+
+    expect(loadHistory(store).minutes).toEqual({ [MON1]: 30 });
+  });
+
+  it("makes one long session look longer than one short one", () => {
+    expect(heatLevel(1, 25)).toBe(1);
+    expect(heatLevel(1, 90)).toBe(3);
+    expect(heatLevel(3, 15)).toBe(3);
+    expect(heatLevel(2)).toBe(2);
+  });
+});

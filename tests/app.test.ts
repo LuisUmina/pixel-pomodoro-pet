@@ -109,6 +109,8 @@ function confirm(selector: string): void {
   click(selector);
 }
 
+const minutes = (count: number) => vi.advanceTimersByTimeAsync(count * MINUTE);
+
 /** The clock jumps and the timers only notice after, as when a machine sleeps. */
 function sleep(ms: number): void {
   vi.setSystemTime(Date.now() + ms);
@@ -429,7 +431,6 @@ describe("the shell", () => {
 
 describe("a new version", () => {
   const DOT = '.titlebar [data-action="settings"]';
-  const minutes = (count: number) => vi.advanceTimersByTimeAsync(count * MINUTE);
   const said = (): boolean => text("#bubble-text").startsWith("Version 99.0.0 is out");
 
   beforeEach(() => {
@@ -535,6 +536,60 @@ describe("the switches in settings", () => {
     openSettings();
     expect(mini().checked).toBe(false);
     expect(updates().checked).toBe(true);
+  });
+});
+
+describe("flow mode", () => {
+  const skipButton = '.controls [data-action="skip"]';
+  const QUIET_VOICE = { voice: "off" };
+
+  it("counts up until finished, then logs one session with its minutes", async () => {
+    await boot({ preferences: { ...QUIET_VOICE, language: "es" } });
+    openSettings();
+    click("#set-flow");
+    expect(text("#phase")).toBe("flow");
+
+    click("#toggle");
+    await minutes(4);
+    expect(text(skipButton)).toBe("SALTAR");
+    await minutes(46);
+    expect(text(skipButton)).toBe("TERMINAR");
+    expect($(skipButton).title).toContain("Ctrl+Alt+N");
+    expect(desktop.notify).not.toHaveBeenCalled();
+    expect(stored("history")).toBeNull();
+
+    click(skipButton);
+    expect(playChime).toHaveBeenLastCalledWith("focusDone");
+    // The user is right here: they pressed the button.
+    expect(desktop.notify).not.toHaveBeenCalled();
+    expect(text(skipButton)).toBe("SALTAR");
+    expect(text("#tally")).toBe("1 hoy");
+    expect(stored("history")).toMatchObject({
+      totalSessions: 1,
+      days: { "2026-12-15": 1 },
+      minutes: { "2026-12-15": 50 },
+    });
+    expect(stored("session")).toMatchObject({ phase: "shortBreak", totalMs: 10 * MINUTE });
+
+    click("#tally");
+    expect(text("#hist-caption")).toBe("Hoy: 50 min · Mejor día: 1 sesión");
+
+    // The break still rings on its own.
+    await minutes(11);
+    expect(desktop.notify).toHaveBeenCalledOnce();
+    expect(text("#phase")).toBe("flow");
+  });
+
+  it("survives a restart with its time", async () => {
+    await boot({ preferences: { ...QUIET_VOICE, flowMode: true } });
+    click("#toggle");
+    await minutes(30);
+    await boot();
+
+    expect(text("#toggle")).toBe("RESUME");
+    expect(text(skipButton)).toBe("FINISH");
+    click(skipButton);
+    expect(stored("history")["minutes"]).toEqual({ "2026-12-15": 30 });
   });
 });
 
