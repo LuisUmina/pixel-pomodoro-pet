@@ -503,6 +503,36 @@ describe("a new version", () => {
   });
 });
 
+describe("the switches in settings", () => {
+  it("show what is stored, act at once and survive a restart", async () => {
+    const mini = () => $<HTMLInputElement>("#set-mini");
+    const updates = () => $<HTMLInputElement>("#set-update-check");
+    await boot({ preferences: { updateCheck: false } });
+    openSettings();
+    expect(mini().checked).toBe(false);
+    expect(updates().checked).toBe(false);
+
+    updates().click();
+    expect(stored("preferences")["updateCheck"]).toBe(true);
+
+    // Mini mode has no room for the panel, and needs the window to follow.
+    mini().click();
+    expect($("#settings").hidden).toBe(true);
+    expect($("#widget").dataset["mini"]).toBe("true");
+    expect(desktop.resizeKeepCenter).toHaveBeenCalled();
+
+    click('[data-action="checklist"]');
+    expect(stored("preferences")).toMatchObject({ miniMode: true, taskChecklist: true });
+
+    await boot();
+    expect($("#widget").dataset["mini"]).toBe("true");
+    click('[data-action="mini"]');
+    openSettings();
+    expect(mini().checked).toBe(false);
+    expect(updates().checked).toBe(true);
+  });
+});
+
 describe("opening with Windows", () => {
   const box = () => $<HTMLInputElement>("#set-autostart");
   const settle = () => vi.advanceTimersByTimeAsync(0);

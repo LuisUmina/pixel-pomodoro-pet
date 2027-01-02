@@ -17,20 +17,26 @@ import {
   type ShortcutMap,
 } from "../core/shortcuts";
 import { DEFAULT_THEME_ID, isThemeId, type ThemeId } from "../sprites/themes";
+import {
+  DEFAULT_SWITCHES,
+  SWITCH_IDS,
+  readSwitches,
+  restoreSwitches,
+  type Switches,
+} from "../switches";
 import type { JsonStore } from "./persistence";
 
 const STORAGE_KEY = "pixel-pomodoro-pet:preferences";
 
 export const DEFAULT_VOICE: Voice = "dev";
 
-export interface Preferences {
+export interface Preferences extends Switches {
   readonly themeId: ThemeId;
   /** Which mascot lives in the widget. */
   readonly characterId: string;
   /** What the whole app — chrome, dialogue, reminders — is shown in. */
   readonly language: Language;
   readonly settings: PomodoroSettings;
-  readonly soundEnabled: boolean;
   /** Personality the mascot speaks in, or `off` for silence. */
   readonly voice: Voice;
   /** Reminder pack id to whether the user wants it. */
@@ -43,16 +49,10 @@ export interface Preferences {
   readonly quietUntil: number;
   /** Widget size multiplier; the native window is resized to match. */
   readonly uiScale: number;
-  /** Frame shrunk to just the mascot and the clock. */
-  readonly miniMode: boolean;
-  /** Floating checklist under the mascot, only shown while `miniMode` is on. */
-  readonly taskChecklist: boolean;
   /** Opacity the widget fades to once a session runs unattended; 0 turns auto-fade off. */
   readonly dimOpacity: number;
   /** Pomodoros that make a good day, shown next to the tally; 0 turns it off. */
   readonly dailyGoal: number;
-  /** Whether to ask GitHub, once a day, if there is a newer version. */
-  readonly updateCheck: boolean;
   /** ISO day that `completedToday` belongs to; a new day resets the count. */
   readonly day: string;
   readonly completedToday: number;
@@ -60,22 +60,19 @@ export interface Preferences {
 
 export function defaultPreferences(day: string): Preferences {
   return {
+    ...DEFAULT_SWITCHES,
     themeId: DEFAULT_THEME_ID,
     characterId: DEFAULT_CHARACTER_ID,
     language: DEFAULT_LANGUAGE,
     settings: DEFAULT_SETTINGS,
-    soundEnabled: true,
     voice: DEFAULT_VOICE,
     reminders: defaultEnabled(REMINDER_PACKS),
     customReminders: [],
     shortcuts: DEFAULT_SHORTCUTS,
     quietUntil: 0,
     uiScale: DEFAULT_UI_SCALE,
-    miniMode: false,
-    taskChecklist: false,
     dimOpacity: DEFAULT_DIM_OPACITY,
     dailyGoal: DEFAULT_DAILY_GOAL,
-    updateCheck: true,
     day,
     completedToday: 0,
   };
@@ -83,15 +80,13 @@ export function defaultPreferences(day: string): Preferences {
 
 /**
  * Fields Restore Defaults writes from the shipped profile. Theme, language,
- * sound, and the day's tally are not in that panel and stay on `current`.
- * `taskChecklist` is: leaving it out kept the mini-mode checklist on after
- * a reset that otherwise returned every other panel control to stock.
- * `updateCheck` also stays: someone who told the app not to go online should
- * not have that undone by a reset.
+ * and the day's tally are not in that panel and stay on `current`. Each
+ * switch says for itself whether it goes back, in `switches.ts`.
  */
 export function restorePanelDefaults(current: Preferences, shipped: Preferences): Preferences {
   return {
     ...current,
+    ...restoreSwitches(current),
     settings: shipped.settings,
     voice: shipped.voice,
     reminders: shipped.reminders,
@@ -99,7 +94,6 @@ export function restorePanelDefaults(current: Preferences, shipped: Preferences)
     shortcuts: shipped.shortcuts,
     quietUntil: shipped.quietUntil,
     characterId: shipped.characterId,
-    taskChecklist: shipped.taskChecklist,
   };
 }
 
@@ -108,20 +102,11 @@ export function restorePanelDefaults(current: Preferences, shipped: Preferences)
  *
  * `loadPreferences` fills every gap from the defaults. An empty object would
  * therefore wipe a real setup. A payload is importable when it has at least
- * one recognized field with a value the loader would keep, or when it is a
- * complete preferences record — including the all-default object export
- * writes for a new profile.
+ * one recognized field with a value the loader would keep, which the
+ * all-default object export writes for a new profile does too.
  */
 export function isImportablePreferences(raw: unknown): boolean {
-  if (!isRecord(raw)) {
-    return false;
-  }
-
-  if (hasUsablePreference(raw)) {
-    return true;
-  }
-
-  return isCompletePreferences(raw);
+  return isRecord(raw) && hasUsablePreference(raw);
 }
 
 /**
@@ -146,11 +131,11 @@ export function loadPreferences(
   const sameDay = raw["day"] === today;
 
   return {
+    ...readSwitches(raw),
     themeId: isThemeId(raw["themeId"]) ? raw["themeId"] : defaults.themeId,
     characterId: isCharacterId(raw["characterId"]) ? raw["characterId"] : defaults.characterId,
     language: isLanguage(raw["language"]) ? raw["language"] : defaults.language,
     settings: readSettings(raw["settings"]),
-    soundEnabled: typeof raw["soundEnabled"] === "boolean" ? raw["soundEnabled"] : true,
     voice: isVoice(raw["voice"]) ? raw["voice"] : defaults.voice,
     reminders: readReminders(raw["reminders"]),
     customReminders: readCustomReminders(raw["customReminders"]),
@@ -158,16 +143,12 @@ export function loadPreferences(
     quietUntil: readQuietUntil(raw["quietUntil"]),
     uiScale:
       typeof raw["uiScale"] === "number" ? clampUiScale(raw["uiScale"]) : DEFAULT_UI_SCALE,
-    miniMode: typeof raw["miniMode"] === "boolean" ? raw["miniMode"] : false,
-    taskChecklist:
-      typeof raw["taskChecklist"] === "boolean" ? raw["taskChecklist"] : false,
     dimOpacity:
       typeof raw["dimOpacity"] === "number"
         ? clampDimOpacity(raw["dimOpacity"])
         : DEFAULT_DIM_OPACITY,
     dailyGoal:
       typeof raw["dailyGoal"] === "number" ? clampDailyGoal(raw["dailyGoal"]) : DEFAULT_DAILY_GOAL,
-    updateCheck: typeof raw["updateCheck"] === "boolean" ? raw["updateCheck"] : true,
     day: today,
     // Yesterday's tally is not today's.
     completedToday: sameDay ? readCount(raw["completedToday"]) : 0,
@@ -281,45 +262,20 @@ function clampInteger(value: unknown, fallback: number, min: number, max: number
 
 function hasUsablePreference(raw: Record<string, unknown>): boolean {
   return (
+    SWITCH_IDS.some((id) => typeof raw[id] === "boolean") ||
     isThemeId(raw["themeId"]) ||
     isCharacterId(raw["characterId"]) ||
     isLanguage(raw["language"]) ||
     hasUsableSettings(raw["settings"]) ||
-    typeof raw["soundEnabled"] === "boolean" ||
     isVoice(raw["voice"]) ||
     hasUsableReminderChoice(raw["reminders"]) ||
     hasUsableCustomReminder(raw["customReminders"]) ||
     hasUsableShortcut(raw["shortcuts"]) ||
     isQuietUntil(raw["quietUntil"]) ||
     isUiScale(raw["uiScale"]) ||
-    typeof raw["miniMode"] === "boolean" ||
-    typeof raw["taskChecklist"] === "boolean" ||
     isDimOpacity(raw["dimOpacity"]) ||
     isDailyGoal(raw["dailyGoal"]) ||
-    typeof raw["updateCheck"] === "boolean" ||
     isStoredDay(raw["day"]) ||
-    isStoredCount(raw["completedToday"])
-  );
-}
-
-function isCompletePreferences(raw: Record<string, unknown>): boolean {
-  return (
-    isThemeId(raw["themeId"]) &&
-    isCharacterId(raw["characterId"]) &&
-    isLanguage(raw["language"]) &&
-    isCompleteSettings(raw["settings"]) &&
-    typeof raw["soundEnabled"] === "boolean" &&
-    isVoice(raw["voice"]) &&
-    isCompleteReminders(raw["reminders"]) &&
-    isCompleteCustomReminders(raw["customReminders"]) &&
-    isCompleteShortcuts(raw["shortcuts"]) &&
-    isQuietUntil(raw["quietUntil"]) &&
-    isUiScale(raw["uiScale"]) &&
-    typeof raw["miniMode"] === "boolean" &&
-    typeof raw["taskChecklist"] === "boolean" &&
-    isDimOpacity(raw["dimOpacity"]) &&
-    isDailyGoal(raw["dailyGoal"]) &&
-    isStoredDay(raw["day"]) &&
     isStoredCount(raw["completedToday"])
   );
 }
@@ -339,21 +295,6 @@ function hasUsableSettings(value: unknown): boolean {
   );
 }
 
-function isCompleteSettings(value: unknown): boolean {
-  if (!isRecord(value)) {
-    return false;
-  }
-
-  return (
-    isMinute(value["focusMinutes"]) &&
-    isMinute(value["shortBreakMinutes"]) &&
-    isMinute(value["longBreakMinutes"]) &&
-    isRounds(value["roundsPerCycle"]) &&
-    typeof value["autoStartBreaks"] === "boolean" &&
-    typeof value["autoStartFocus"] === "boolean"
-  );
-}
-
 function hasUsableReminderChoice(value: unknown): boolean {
   if (!isRecord(value)) {
     return false;
@@ -362,20 +303,8 @@ function hasUsableReminderChoice(value: unknown): boolean {
   return REMINDER_PACKS.some((pack) => typeof value[pack.id] === "boolean");
 }
 
-function isCompleteReminders(value: unknown): boolean {
-  if (!isRecord(value)) {
-    return false;
-  }
-
-  return REMINDER_PACKS.every((pack) => typeof value[pack.id] === "boolean");
-}
-
 function hasUsableCustomReminder(value: unknown): boolean {
   return Array.isArray(value) && value.some((entry) => readCustomReminder(entry) !== null);
-}
-
-function isCompleteCustomReminders(value: unknown): boolean {
-  return Array.isArray(value) && value.every((entry) => readCustomReminder(entry) !== null);
 }
 
 function hasUsableShortcut(value: unknown): boolean {
@@ -384,14 +313,6 @@ function hasUsableShortcut(value: unknown): boolean {
   }
 
   return SHORTCUT_DEFINITIONS.some((definition) => isShortcut(value[definition.id]));
-}
-
-function isCompleteShortcuts(value: unknown): boolean {
-  if (!isRecord(value)) {
-    return false;
-  }
-
-  return SHORTCUT_DEFINITIONS.every((definition) => isShortcut(value[definition.id]));
 }
 
 function isShortcut(value: unknown): boolean {

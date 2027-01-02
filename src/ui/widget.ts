@@ -1,11 +1,8 @@
 import { formatClock, phaseLabel } from "../core/format";
 import { progress } from "../core/pomodoro";
 import { formatQuiet } from "../core/quiet";
-import type { PomodoroSettings, PomodoroState, TimerStatus } from "../core/types";
-import type { Voice } from "../messages/types";
+import type { PomodoroState, TimerStatus } from "../core/types";
 import { getCharacter, type PetState } from "../sprites/characters";
-import type { ShortcutMap } from "../core/shortcuts";
-import type { CustomReminder } from "../core/reminders";
 import type { Theme } from "../sprites/themes";
 import { shortcutChromeTitle } from "../i18n/chrome-titles";
 import { DEFAULT_LANGUAGE, type Language } from "../i18n/language";
@@ -18,11 +15,11 @@ import { HistoryPanel, type HistoryModel } from "./history-panel";
 import { MiniChecklist } from "./mini-checklist";
 import { PetCanvas } from "./pet-canvas";
 import { ResizeGrip } from "./resize-grip";
-import { SettingsPanel } from "./settings-panel";
+import { SettingsPanel, type SettingsModel, type SettingsPanelActions } from "./settings-panel";
 import { TasksPanel, type TasksModel } from "./tasks-panel";
 import { progressWidthChanged, widgetChromeFields, widgetChromeWrites } from "./widget-chrome";
 
-export interface WidgetActions {
+export interface WidgetActions extends Omit<SettingsPanelActions, "changeScale"> {
   toggle(): void;
   skip(): void;
   reset(): void;
@@ -31,34 +28,12 @@ export interface WidgetActions {
   toggleSound(): void;
   toggleGhost(): void;
   hide(): void;
-  changeSettings(settings: PomodoroSettings): void;
   /** `persist` is false while a resize drag is still in flight. */
   changeScale(scale: number, persist: boolean): void;
-  changeVoice(voice: Voice): void;
-  changeLanguage(language: Language): void;
-  changeReminder(id: string, enabled: boolean): void;
-  changeCustomReminders(reminders: readonly CustomReminder[]): void;
-  changeShortcuts(shortcuts: ShortcutMap): Promise<{ success: boolean; error?: string }>;
-  changeQuiet(minutes: number): void;
-  changeCharacter(id: string): void;
-  changeMiniMode(enabled: boolean): void;
-  viewAutostart(): Promise<boolean>;
-  changeAutostart(enabled: boolean): Promise<boolean>;
-  changeUpdateCheck(enabled: boolean): void;
-  openDownloads(): void;
-  /** Floating checklist under the mascot; only visible while mini mode is on. */
-  changeTaskChecklist(enabled: boolean): void;
-  /** Opacity while auto-faded; 0 turns auto-fade off. */
-  changeDimOpacity(value: number): void;
-  /** Pomodoros that make a good day; 0 turns the goal off. */
-  changeDailyGoal(value: number): void;
   addTask(text: string, estimatePomodoros: number, section: string): void;
   setActiveTask(id: string): void;
   toggleTaskDone(id: string): void;
   removeTask(id: string): void;
-  restoreDefaults(): void;
-  exportData(): void;
-  importData(): void;
   /** Fired only when the history panel opens — closing needs no fresh data. */
   viewHistory(): HistoryModel;
   /**
@@ -71,33 +46,11 @@ export interface WidgetActions {
   viewTasks(): TasksModel;
 }
 
-export interface WidgetModel {
+/** What the settings panel shows, plus what only the rest of the widget needs. */
+export interface WidgetModel extends SettingsModel {
   readonly state: PomodoroState;
-  readonly settings: PomodoroSettings;
-  readonly theme: Theme;
   readonly petState: PetState;
-  readonly soundEnabled: boolean;
   readonly ghost: boolean;
-  readonly uiScale: number;
-  readonly voice: Voice;
-  readonly reminders: Readonly<Record<string, boolean>>;
-  readonly customReminders: readonly CustomReminder[];
-  readonly shortcuts: ShortcutMap;
-  /** 0 when the mascot is not under a vow of silence. */
-  readonly quietMinutesLeft: number;
-  readonly characterId: string;
-  readonly miniMode: boolean;
-  readonly updateCheck: boolean;
-  /** A newer version than the one running; null when there is none to offer. */
-  readonly newVersion: string | null;
-  /** Floating checklist under the mascot; only shown while `miniMode` is on. */
-  readonly taskChecklist: boolean;
-  /** Opacity while auto-faded; 0 means auto-fade is off. */
-  readonly dimOpacity: number;
-  /** Pomodoros that make a good day; 0 means no goal is set. */
-  readonly dailyGoal: number;
-  /** What the whole app -- chrome, dialogue, reminders -- is shown in. */
-  readonly language: Language;
 }
 
 export interface FrameSize {
@@ -172,25 +125,8 @@ export class Widget {
     });
 
     this.#settings = new SettingsPanel({
-      changeSettings: (settings) => actions.changeSettings(settings),
+      ...actions,
       changeScale: (scale) => actions.changeScale(scale, true),
-      changeVoice: (voice) => actions.changeVoice(voice),
-      changeLanguage: (language) => actions.changeLanguage(language),
-      changeReminder: (id, enabled) => actions.changeReminder(id, enabled),
-      changeCustomReminders: (reminders) => actions.changeCustomReminders(reminders),
-      changeShortcuts: (shortcuts) => actions.changeShortcuts(shortcuts),
-      changeQuiet: (minutes) => actions.changeQuiet(minutes),
-      changeCharacter: (id) => actions.changeCharacter(id),
-      changeMiniMode: (enabled) => actions.changeMiniMode(enabled),
-      viewAutostart: () => actions.viewAutostart(),
-      changeAutostart: (enabled) => actions.changeAutostart(enabled),
-      changeUpdateCheck: (enabled) => actions.changeUpdateCheck(enabled),
-      openDownloads: () => actions.openDownloads(),
-      changeDimOpacity: (value) => actions.changeDimOpacity(value),
-      changeDailyGoal: (value) => actions.changeDailyGoal(value),
-      restoreDefaults: () => actions.restoreDefaults(),
-      exportData: () => actions.exportData(),
-      importData: () => actions.importData(),
     });
 
     this.#history = new HistoryPanel();
@@ -224,9 +160,10 @@ export class Widget {
       hide: actions.hide,
       settings: () => this.#toggleSettings(),
       history: () => this.#toggleHistory(),
-      mini: () => actions.changeMiniMode(!(this.#model?.miniMode ?? false)),
+      mini: () => actions.changeSwitch("miniMode", !(this.#model?.miniMode ?? false)),
       tasks: () => this.#toggleTasks(),
-      checklist: () => actions.changeTaskChecklist(!(this.#model?.taskChecklist ?? false)),
+      checklist: () =>
+        actions.changeSwitch("taskChecklist", !(this.#model?.taskChecklist ?? false)),
     };
 
     for (const button of document.querySelectorAll<HTMLElement>("[data-action]")) {
