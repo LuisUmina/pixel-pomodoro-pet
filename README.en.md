@@ -116,6 +116,11 @@ signed, so Windows may show a warning: *More info* → *Run anyway*.
   for "tired." A streak of three days or more, and some lines notice. And if
   you're gone for a lot longer than a coffee break, the welcome-back greeting
   isn't the same one.
+- **Can react to your typing**, if you turn it on in settings: it gets to work
+  with you even with no session running, and goes faster when you keep it up.
+  It only knows *when* there is activity and whether the mouse moved, never
+  which keys you press: it does not listen to the keyboard for this. That is also
+  why the mouse wheel can fool it.
 - **Reminders anchored to the phase**: water, eyes (the 20-20-20 rule),
   posture, stretching and breathing. What matters isn't the list, it's
   *when* they land: the ones about getting up arrive during breaks, when you

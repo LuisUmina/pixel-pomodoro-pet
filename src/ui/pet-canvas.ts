@@ -10,7 +10,7 @@ import {
 import { spriteGridForFrame } from "../sprites/compose";
 import { drawSprite } from "../sprites/renderer";
 import type { SpritePalette } from "../sprites/types";
-import { advancePetLoopCursor, petLoopShouldRun } from "./pet-loop";
+import { advancePetLoopCursor, frameHoldMs, petLoopShouldRun } from "./pet-loop";
 
 /** Screen pixels per sprite pixel, before device pixel ratio. */
 const SCALE = 5;
@@ -26,6 +26,7 @@ export class PetCanvas {
   #behavior: Behavior | null = null;
   #frameIndex = 0;
   #loopsDone = 0;
+  #tempo = 1;
   #pixel: number;
   #resolution = 1;
   #running = false;
@@ -102,6 +103,17 @@ export class PetCanvas {
     this.#nextBehavior();
     this.#dirty = true;
     this.#requestPaint();
+    this.#scheduleNextFrame();
+  }
+
+  /** How many times faster than drawn it moves. */
+  setTempo(tempo: number): void {
+    if (tempo === this.#tempo) {
+      return;
+    }
+
+    this.#tempo = tempo;
+    // The pose on screen was timed at the old tempo and can last a second.
     this.#scheduleNextFrame();
   }
 
@@ -199,7 +211,10 @@ export class PetCanvas {
       return;
     }
 
-    this.#timerHandle = setTimeout(this.#advanceFrame, current.durationMs);
+    this.#timerHandle = setTimeout(
+      this.#advanceFrame,
+      frameHoldMs(current.durationMs, this.#tempo),
+    );
   }
 
   readonly #advanceFrame = (): void => {

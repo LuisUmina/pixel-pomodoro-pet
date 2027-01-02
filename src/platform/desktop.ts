@@ -1,5 +1,6 @@
+import { isTypingPace, type TypingPace } from "../core/typing";
 import type { TrayMenu } from "../i18n/tray-menu";
-import type { ShellEvent } from "./events";
+import { TYPING_EVENT, type ShellEvent } from "./events";
 
 /**
  * Everything the UI needs from the desktop shell.
@@ -20,6 +21,9 @@ export interface DesktopBridge {
   /** False when running outside Tauri, e.g. a browser dev session. */
   readonly available: boolean;
   on(event: ShellEvent, handler: () => void): void;
+  onTyping(handler: (pace: TypingPace) => void): void;
+  /** Starts or stops noticing when the user types. Never what. */
+  watchTyping(enabled: boolean): void;
   setClickThrough(enabled: boolean): void;
   /** Resizes the native window to match the widget's UI scale. */
   setScale(scale: number): void;
@@ -82,6 +86,20 @@ function createTauriBridge(): DesktopBridge {
 
     on(name, handler) {
       void event.then((api) => api.listen(name, () => handler()));
+    },
+
+    onTyping(handler) {
+      void event.then((api) =>
+        api.listen(TYPING_EVENT, ({ payload }) => {
+          if (isTypingPace(payload)) {
+            handler(payload);
+          }
+        }),
+      );
+    },
+
+    watchTyping(enabled) {
+      void core.then((api) => api.invoke("watch_typing", { enabled }));
     },
 
     setClickThrough(enabled) {
@@ -209,6 +227,8 @@ function createBrowserBridge(): DesktopBridge {
   return {
     available: false,
     on() {},
+    onTyping() {},
+    watchTyping() {},
     setClickThrough() {},
     setScale() {},
     resizeKeepCenter() {},

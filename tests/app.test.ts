@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 
 import html from "../index.html?raw";
 import { DEFAULT_SHORTCUTS } from "../src/core/shortcuts";
+import { TYPING_TEMPO, type TypingPace } from "../src/core/typing";
 import type { DesktopBridge } from "../src/platform/desktop";
 import { SHELL_EVENTS, type ShellEvent } from "../src/platform/events";
+import type { PetCanvas } from "../src/ui/pet-canvas";
 
 /**
  * Boots the whole app -- `main.ts` on the real `index.html` -- with only the
@@ -23,9 +25,12 @@ const body = html.slice(html.indexOf("<body>") + 6, html.indexOf("<script"));
 
 const playChime = vi.fn();
 const shellHandlers = new Map<ShellEvent, () => void>();
+let reportTyping: (pace: TypingPace) => void = () => {};
 const desktop = {
   available: true,
   on: vi.fn((event: ShellEvent, handler: () => void) => void shellHandlers.set(event, handler)),
+  onTyping: vi.fn((handler: (pace: TypingPace) => void) => void (reportTyping = handler)),
+  watchTyping: vi.fn(),
   setClickThrough: vi.fn(),
   setScale: vi.fn(),
   resizeKeepCenter: vi.fn(),
@@ -530,6 +535,63 @@ describe("the switches in settings", () => {
     openSettings();
     expect(mini().checked).toBe(false);
     expect(updates().checked).toBe(true);
+  });
+});
+
+describe("reacting to typing", () => {
+  const ON = { typingReaction: true };
+  // What the mascot was last told to do. The canvas itself draws nothing here.
+  const pet = () => ({ state: setState.mock.lastCall?.[0], tempo: setTempo.mock.lastCall?.[0] });
+  let setState: MockInstance<PetCanvas["setState"]>;
+  let setTempo: MockInstance<PetCanvas["setTempo"]>;
+
+  async function bootWatched(preferences: object): Promise<void> {
+    await boot({ preferences });
+    const { PetCanvas } = await import("../src/ui/pet-canvas");
+    setState = vi.spyOn(PetCanvas.prototype, "setState");
+    setTempo = vi.spyOn(PetCanvas.prototype, "setTempo");
+  }
+
+  it("is off until asked for, and a reset turns it back off", async () => {
+    await bootWatched({});
+    expect(desktop.watchTyping).not.toHaveBeenCalled();
+    reportTyping("typing");
+    expect(setState).not.toHaveBeenCalled();
+
+    openSettings();
+    click("#set-typing");
+    expect(desktop.watchTyping).toHaveBeenLastCalledWith(true);
+    expect(stored("preferences")["typingReaction"]).toBe(true);
+
+    reportTyping("streak");
+    confirm('[data-action="defaults"]');
+    expect(desktop.watchTyping).toHaveBeenLastCalledWith(false);
+    expect(desktop.watchTyping).toHaveBeenCalledTimes(2);
+    expect(pet()).toEqual({ state: "idle", tempo: 1 });
+  });
+
+  it("gets to work with whoever is typing, and calms down after", async () => {
+    await bootWatched(ON);
+    expect(desktop.watchTyping).toHaveBeenCalledExactlyOnceWith(true);
+
+    reportTyping("typing");
+    expect(pet()).toEqual({ state: "focus", tempo: TYPING_TEMPO.typing });
+    reportTyping("streak");
+    expect(pet()).toEqual({ state: "focus", tempo: TYPING_TEMPO.streak });
+    reportTyping("calm");
+    expect(pet()).toEqual({ state: "idle", tempo: 1 });
+  });
+
+  it("only speeds up during a focus session, and rests through a break", async () => {
+    await bootWatched({ ...SHORT, ...ON });
+    click("#toggle");
+    expect(pet()).toEqual({ state: "focus", tempo: 1 });
+    reportTyping("typing");
+    expect(pet()).toEqual({ state: "focus", tempo: TYPING_TEMPO.typing });
+
+    click('[data-action="skip"]');
+    click("#toggle");
+    expect(pet()).toEqual({ state: "rest", tempo: 1 });
   });
 });
 

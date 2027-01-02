@@ -20,6 +20,7 @@ describe("switches", () => {
       soundEnabled: true,
       miniMode: false,
       taskChecklist: false,
+      typingReaction: false,
       updateCheck: true,
     });
   });
@@ -34,8 +35,12 @@ describe("switches", () => {
     );
   });
 
-  it("restores the checklist and leaves the rest to the user", () => {
-    expect(restoreSwitches(FLIPPED)).toEqual({ ...FLIPPED, taskChecklist: false });
+  it("restores what the panel resets and leaves the rest to the user", () => {
+    expect(restoreSwitches(FLIPPED)).toEqual({
+      ...FLIPPED,
+      taskChecklist: false,
+      typingReaction: false,
+    });
   });
 
   it("only recognizes its own ids", () => {

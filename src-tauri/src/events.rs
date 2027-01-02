@@ -18,3 +18,7 @@ pub const GHOST: &str = "widget://ghost";
 
 /// Toggle mini mode — the frame down to just the mascot and the clock.
 pub const MINI: &str = "widget://mini";
+
+/// The user's typing pace changed. The only event with a payload: a
+/// `typing::Pace`.
+pub const TYPING: &str = "widget://typing";

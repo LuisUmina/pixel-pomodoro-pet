@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { advancePetLoopCursor, petLoopShouldRun } from "../src/ui/pet-loop";
+import { advancePetLoopCursor, frameHoldMs, petLoopShouldRun } from "../src/ui/pet-loop";
 
 describe("advancePetLoopCursor", () => {
   it("walks to the next frame inside a clip", () => {
@@ -29,6 +29,18 @@ describe("advancePetLoopCursor", () => {
 
   it("treats a one-frame, one-loop clip as done after the first hold", () => {
     expect(advancePetLoopCursor(0, 1, 0, 1).pickNextBehavior).toBe(true);
+  });
+});
+
+describe("frameHoldMs", () => {
+  it("leaves frames as drawn at the usual tempo, and shortens them above it", () => {
+    expect(frameHoldMs(900, 1)).toBe(900);
+    expect(frameHoldMs(900, 4)).toBe(225);
+  });
+
+  it("never rushes a pose past seeing it, nor slows a quick one down", () => {
+    expect(frameHoldMs(130, 4)).toBe(90);
+    expect(frameHoldMs(60, 4)).toBe(60);
   });
 });
 

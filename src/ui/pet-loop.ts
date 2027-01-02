@@ -36,6 +36,14 @@ export function advancePetLoopCursor(
   return { frameIndex: nextIndex, loopsDone: nextLoops, pickNextBehavior };
 }
 
+/** Any quicker and a pose flickers by instead of being seen. */
+export const MIN_FRAME_MS = 90;
+
+/** How long to hold a frame when the mascot works `tempo` times faster. */
+export function frameHoldMs(durationMs: number, tempo: number): number {
+  return Math.max(Math.min(durationMs, MIN_FRAME_MS), durationMs / tempo);
+}
+
 /** The loop only paints and schedules while the widget is running and visible. */
 export function petLoopShouldRun(running: boolean, hidden: boolean): boolean {
   return running && !hidden;

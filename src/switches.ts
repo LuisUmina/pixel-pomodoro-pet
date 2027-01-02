@@ -25,6 +25,8 @@ const SWITCHES = {
   miniMode: { initial: false, restored: false },
   /** Floating checklist under the mascot, only shown while `miniMode` is on. */
   taskChecklist: { initial: false, restored: true },
+  /** Whether the mascot livens up while the user types, in any app. */
+  typingReaction: { initial: false, restored: true },
   /** Whether to ask GitHub, once a day, if there is a newer version. */
   updateCheck: { initial: true, restored: false },
 } as const satisfies Readonly<Record<string, SwitchDefinition>>;

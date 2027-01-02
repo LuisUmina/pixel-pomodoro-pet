@@ -167,6 +167,11 @@ export const UI_STRINGS = {
     en: "Windows didn't allow the change.",
     es: "Windows no permitió el cambio.",
   },
+  "settings.typing": { en: "react to my typing", es: "reaccionar cuando escribo" },
+  "settings.typingHint": {
+    en: "Livens up while you type in any app. Notices when, never which keys.",
+    es: "Se anima cuando escribes en cualquier app. Nota cuándo, nunca qué teclas.",
+  },
   "settings.updateCheck": { en: "check for new versions", es: "buscar versiones nuevas" },
   "settings.updateCheckHint": {
     en: "Asks GitHub once a day. None of your data is sent.",

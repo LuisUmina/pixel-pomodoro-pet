@@ -8,6 +8,7 @@ mod autostart;
 mod events;
 mod shortcuts;
 mod tray;
+mod typing;
 mod window;
 
 use tauri_plugin_window_state::StateFlags;
@@ -38,6 +39,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(shortcuts::plugin())
+        .manage(typing::TypingWatch::default())
         .setup(|app| {
             window::setup(app)?;
             tray::setup(app)?;
@@ -52,7 +54,8 @@ pub fn run() {
             autostart::autostart_enabled,
             autostart::set_autostart,
             shortcuts::update_shortcuts,
-            tray::update_tray
+            tray::update_tray,
+            typing::watch_typing
         ])
         .run(tauri::generate_context!())
         .expect("failed to start pixel-pomodoro-pet");
