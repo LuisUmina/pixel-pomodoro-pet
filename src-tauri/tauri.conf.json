@@ -17,7 +17,7 @@
         "title": "Pixel Pomodoro Pet",
         "width": 300,
         "height": 396,
-        "resizable": true,
+        "resizable": false,
         "maximizable": false,
         "decorations": false,
         "transparent": true,

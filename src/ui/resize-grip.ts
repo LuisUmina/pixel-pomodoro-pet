@@ -3,7 +3,8 @@ import { BASE_WIDGET_WIDTH, clampUiScale } from "../scale";
 /**
  * Drag-to-resize handle for the bottom-right corner.
  *
- * A frameless window has no OS resize borders, so the widget grows its own.
+ * The window has its OS resize borders turned off, because they would crop the
+ * card rather than scale it, so the widget grows its own.
  * Horizontal travel maps to the scale factor; dragging the width of the widget
  * doubles it.
  */
