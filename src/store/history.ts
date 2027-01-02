@@ -58,8 +58,13 @@ export function isImportableHistory(raw: unknown): boolean {
 }
 
 function historyFromRecord(raw: Record<string, unknown>): HistoryState {
+  const days = readDays(raw["days"]);
+
   return {
-    days: readDays(raw["days"]),
+    days,
+    minutes: Object.fromEntries(
+      Object.entries(readDays(raw["minutes"])).filter(([day]) => day in days),
+    ),
     totalSessions: readCount(raw["totalSessions"]),
     bestDayCount: readCount(raw["bestDayCount"]),
     bestDay: typeof raw["bestDay"] === "string" && isValidIsoDay(raw["bestDay"]) ? raw["bestDay"] : "",

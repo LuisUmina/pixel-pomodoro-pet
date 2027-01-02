@@ -86,6 +86,39 @@ describe("restoreSession", () => {
   });
 });
 
+describe("restoreSession with Flow", () => {
+  const flow = { ...DEFAULT_SETTINGS, flow: true };
+
+  it("brings the time spent back, paused, without the time away", () => {
+    const state = { ...createInitialState(flow), status: "running" as const, elapsedMs: 42 * MINUTE };
+    const back = restoreSession(snapshotSession(state, NOW), flow, NOW + 60 * MINUTE);
+
+    expect(back).toMatchObject({ status: "paused", flow: true, elapsedMs: 42 * MINUTE });
+  });
+
+  it("keeps the length of a break it earned", () => {
+    const saved = snapshot({
+      phase: "shortBreak",
+      remainingMs: 15 * MINUTE,
+      totalMs: 18 * MINUTE,
+      flow: true,
+    });
+
+    expect(restoreSession(saved, flow, NOW + MINUTE)).toMatchObject({
+      totalMs: 18 * MINUTE,
+      remainingMs: 14 * MINUTE,
+    });
+    expect(restoreSession({ ...saved, status: "idle" }, flow, NOW).remainingMs).toBe(18 * MINUTE);
+  });
+
+  it("works out the time spent for a snapshot from before it was kept", () => {
+    expect(restoreSession(snapshot(), DEFAULT_SETTINGS, NOW)).toMatchObject({
+      flow: false,
+      elapsedMs: 15 * MINUTE,
+    });
+  });
+});
+
 describe("shouldSaveSession", () => {
   const running = { ...fresh, status: "running" as const };
   const last = snapshotSession(running, NOW);

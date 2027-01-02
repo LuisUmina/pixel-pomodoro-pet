@@ -83,6 +83,10 @@ Para sacar una versión nueva, mira [docs/PUBLICAR.md](docs/PUBLICAR.md).
 - **Timer pomodoro completo**: 25 / 5 / 15 configurables, rondas por ciclo y
   descanso largo. Los descansos arrancan solos; el siguiente focus no, para que
   volver sea una decisión consciente.
+- **Modo Flow**, para cuando no quieres que te corten: el reloj sube desde cero
+  y la sesión termina cuando pulsas TERMINAR. Cuenta como una sola sesión, pero
+  el historial guarda cuánto duró, y el descanso crece con ella. Se activa en
+  ajustes, incluso a mitad de un focus: sigue con el tiempo que ya llevas.
 - **Mascota con vida propia**: conductas repartidas en cinco estados de ánimo.
   No repite un bucle — al terminar cada actuación saca otra con pesos, así que
   casi siempre respira, a veces mira de reojo, de vez en cuando algo le llama

@@ -18,6 +18,7 @@ describe("backup store", () => {
 
     saveHistory(store, {
       days: { "2026-08-01": 4 },
+      minutes: {},
       totalSessions: 4,
       bestDayCount: 4,
       bestDay: "2026-08-01",
@@ -69,6 +70,7 @@ describe("backup store", () => {
     const sourceStore = memoryStore();
     saveHistory(sourceStore, {
       days: { "2026-08-01": 5 },
+      minutes: {},
       totalSessions: 5,
       bestDayCount: 5,
       bestDay: "2026-08-01",
@@ -516,6 +518,7 @@ describe("backup store", () => {
 
 const SEED_HISTORY = {
   days: { "2026-08-01": 7 },
+  minutes: {},
   totalSessions: 7,
   bestDayCount: 7,
   bestDay: "2026-08-01",

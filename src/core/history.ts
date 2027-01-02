@@ -26,6 +26,12 @@ export const REST_DAYS_PER_WEEK = 1;
 export interface HistoryState {
   /** ISO day to sessions completed that day. A day never in here means 0. */
   readonly days: Readonly<Record<string, number>>;
+  /**
+   * ISO day to minutes of focus in those sessions. Kept apart from `days`, and
+   * missing for anything logged before it existed, so older logs and backups
+   * still read and nothing has to guess how long an old session was.
+   */
+  readonly minutes: Readonly<Record<string, number>>;
   /** All-time count, never pruned — the one figure that outlives `days`. */
   readonly totalSessions: number;
   readonly bestDayCount: number;
@@ -38,6 +44,7 @@ export interface HistoryState {
 
 export const INITIAL_HISTORY: HistoryState = {
   days: {},
+  minutes: {},
   totalSessions: 0,
   bestDayCount: 0,
   bestDay: "",
@@ -48,17 +55,22 @@ export const INITIAL_HISTORY: HistoryState = {
 export interface HeatmapCell {
   readonly day: string;
   readonly count: number;
+  /** 0 when unknown: see {@link HistoryState.minutes}. */
+  readonly minutes: number;
 }
 
-/** Records one completed focus session against `day`. */
-export function recordSession(state: HistoryState, day: string): HistoryState {
+/** Records one completed focus session against `day`, however long it was. */
+export function recordSession(state: HistoryState, day: string, minutes = 0): HistoryState {
   const days = prune({ ...state.days, [day]: (state.days[day] ?? 0) + 1 });
+  const allMinutes =
+    minutes > 0 ? { ...state.minutes, [day]: (state.minutes[day] ?? 0) + minutes } : state.minutes;
   const dayCount = days[day] ?? 0;
   const weekCount = rollingWeekSum(days, day);
   const streak = currentStreak(days, day);
 
   return {
     days,
+    minutes: Object.fromEntries(Object.entries(allMinutes).filter(([logged]) => logged in days)),
     totalSessions: state.totalSessions + 1,
     bestDayCount: Math.max(state.bestDayCount, dayCount),
     // `>` rather than `>=`: matching the record again keeps the day it was
@@ -142,19 +154,28 @@ export function heatmap(
   days: Readonly<Record<string, number>>,
   today: string,
   span: number = RETENTION_DAYS,
+  minutes: Readonly<Record<string, number>> = {},
 ): readonly HeatmapCell[] {
   const cells: HeatmapCell[] = [];
 
   for (let i = span - 1; i >= 0; i -= 1) {
     const day = shiftIsoDay(today, -i);
-    cells.push({ day, count: days[day] ?? 0 });
+    cells.push({ day, count: days[day] ?? 0, minutes: minutes[day] ?? 0 });
   }
 
   return cells;
 }
 
-/** Buckets a day's count into five shades, GitHub-heatmap style. */
-export function heatLevel(count: number): 0 | 1 | 2 | 3 | 4 {
+/** What one session is worth when a day is weighed by its minutes. */
+const USUAL_SESSION_MINUTES = 25;
+
+/**
+ * Buckets a day into five shades, GitHub-heatmap style. Long sessions weigh
+ * what they lasted, so one of 90 minutes does not look like one of 25; short
+ * ones never weigh less than one each.
+ */
+export function heatLevel(sessions: number, minutes = 0): 0 | 1 | 2 | 3 | 4 {
+  const count = Math.max(sessions, Math.round(minutes / USUAL_SESSION_MINUTES));
   if (count <= 0) {
     return 0;
   }

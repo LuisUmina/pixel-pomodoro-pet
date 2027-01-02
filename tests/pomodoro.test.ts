@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   DEFAULT_SETTINGS,
+  MAX_FLOW_BREAK_MINUTES,
+  MIN_FLOW_MS,
+  canFinish,
+  clockMs,
   createInitialState,
   phaseDurationMs,
   progress,
@@ -270,5 +274,109 @@ describe("progress", () => {
     const state = createInitialState(settings);
     expect(progress({ ...state, remainingMs: -10_000 })).toBe(1);
     expect(progress({ ...state, remainingMs: state.totalMs * 2 })).toBe(0);
+  });
+});
+
+describe("flow", () => {
+  const MINUTE = 60_000;
+  const flow = { ...settings, flow: true };
+  const start = { type: "start" } as const;
+  const skip = { type: "skip" } as const;
+  const worked = (minutes: number, config = flow) =>
+    run(createInitialState(config), [start, { type: "tick", elapsedMs: minutes * MINUTE }], config)
+      .state;
+
+  it("counts up from zero and never rings", () => {
+    expect(clockMs(createInitialState(flow))).toBe(0);
+
+    const { state, completed } = run(
+      createInitialState(flow),
+      [start, { type: "tick", elapsedMs: 50 * MINUTE + 999 }],
+      flow,
+    );
+    expect(completed).toBeUndefined();
+    expect(state).toMatchObject({ phase: "focus", status: "running" });
+    expect(clockMs(state)).toBe(50 * MINUTE);
+  });
+
+  it("fills the bar over a usual session and keeps it full", () => {
+    expect(progress(worked(0))).toBe(0);
+    expect(progress(worked(12.5))).toBe(0.5);
+    expect(progress(worked(80))).toBe(1);
+  });
+
+  it("counts as one session however long, and earns a break to match", () => {
+    const { state, completed, focusedMs } = reduce(worked(50), skip, flow);
+
+    expect(completed).toBe("focus");
+    expect(focusedMs).toBe(50 * MINUTE);
+    expect(state).toMatchObject({
+      phase: "shortBreak",
+      status: "running",
+      totalMs: 10 * MINUTE,
+      completedToday: 1,
+      round: 0,
+    });
+  });
+
+  it("can be finished while paused", () => {
+    const paused = reduce(worked(30), { type: "pause" }, flow).state;
+    expect(reduce(paused, skip, flow).completed).toBe("focus");
+  });
+
+  it("keeps the break within reason", () => {
+    const rest = (minutes: number) => reduce(worked(minutes), skip, flow).state.totalMs / MINUTE;
+    expect(rest(5)).toBe(1);
+    expect(rest(90)).toBe(18);
+    expect(rest(600)).toBe(MAX_FLOW_BREAK_MINUTES);
+  });
+
+  it("treats a false start as a skip", () => {
+    const short = worked(MIN_FLOW_MS / MINUTE - 1);
+    expect(canFinish(short)).toBe(false);
+    const { state, completed } = reduce(short, skip, flow);
+
+    expect(completed).toBeUndefined();
+    expect(state).toMatchObject({ phase: "shortBreak", status: "idle", completedToday: 0 });
+    expect(state.totalMs).toBe(5 * MINUTE);
+  });
+
+  it("does not let a settings change or a reset shrink the break it earned", () => {
+    const resting = reduce(worked(90), skip, flow).state;
+
+    expect(withSettings(resting, { ...flow, shortBreakMinutes: 3 })).toBe(resting);
+    expect(reduce(resting, { type: "reset" }, flow).state.remainingMs).toBe(18 * MINUTE);
+  });
+
+  it("goes on to another open-ended focus, or to a countdown once switched off", () => {
+    const resting = reduce(worked(90), skip, flow).state;
+
+    expect(reduce(resting, skip, flow).state).toMatchObject({ phase: "focus", flow: true });
+    expect(reduce(resting, skip, settings).state).toMatchObject({ phase: "focus", flow: false });
+  });
+
+  it("takes over a countdown under way, with the time already spent", () => {
+    const state = withSettings(worked(20, settings as typeof flow), flow);
+
+    expect(clockMs(state)).toBe(20 * MINUTE);
+    expect(state.status).toBe("running");
+  });
+
+  it("switched off, lets the session under way end first", () => {
+    const state = withSettings(worked(40), settings);
+    expect(state.flow).toBe(true);
+    expect(clockMs(state)).toBe(40 * MINUTE);
+
+    const reset = reduce(state, { type: "reset" }, settings).state;
+    expect(clockMs(reset)).toBe(25 * MINUTE);
+    expect(withSettings(createInitialState(flow), settings).flow).toBe(false);
+  });
+
+  it("leaves a countdown's own length as the time it logs", () => {
+    const { focusedMs } = run(
+      createInitialState(settings),
+      [start, { type: "tick", elapsedMs: 24 * MINUTE }, { type: "tick", elapsedMs: 90_000 }],
+    );
+    expect(focusedMs).toBe(25 * MINUTE);
   });
 });

@@ -10,6 +10,8 @@ function chrome(extra: Partial<WidgetChromeFields> = {}): WidgetChromeFields {
   return {
     phase: "focus",
     status: "running",
+    openEnded: false,
+    canFinish: false,
     round: 1,
     roundsPerCycle: 4,
     completedToday: 0,
@@ -39,6 +41,7 @@ describe("widgetChromeWrites", () => {
       path: false,
       phaseLabel: false,
       toggle: false,
+      skip: false,
       tally: false,
       sound: false,
       ghost: false,

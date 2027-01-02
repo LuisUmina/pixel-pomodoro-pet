@@ -10,6 +10,16 @@ export function formatClock(remainingMs: number): string {
   return `${pad(minutes)}:${pad(seconds)}`;
 }
 
+/** A stretch of time in words short enough for a tooltip: `45 min`, `1 h 30 min`. */
+export function formatMinutes(total: number): string {
+  const hours = Math.floor(total / 60);
+  const minutes = total % 60;
+
+  return [hours > 0 ? `${hours} h` : "", minutes > 0 || hours === 0 ? `${minutes} min` : ""]
+    .filter(Boolean)
+    .join(" ");
+}
+
 function pad(value: number): string {
   return value.toString().padStart(2, "0");
 }

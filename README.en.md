@@ -80,6 +80,10 @@ signed, so Windows may show a warning: *More info* → *Run anyway*.
 - **A complete pomodoro timer**: configurable 25 / 5 / 15, rounds per cycle
   and a long break. Breaks start on their own; the next focus session
   doesn't, so coming back is a conscious decision.
+- **Flow mode**, for when you don't want to be cut off: the clock counts up from
+  zero and the session ends when you press FINISH. It counts as a single session,
+  but the history keeps how long it lasted, and the break grows with it. Turn it
+  on in settings, even halfway through a focus: it carries on from there.
 - **A mascot with a life of its own**: behaviors spread across five moods.
   It never repeats a loop — each performance ends by drawing another one with
   weights, so it's almost always breathing, sometimes glancing sideways,
